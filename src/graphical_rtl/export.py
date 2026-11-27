@@ -1,0 +1,548 @@
+"""YAML -> draw.io.
+
+The diagram is fully determined by the connection file and the layout file.
+Shapes with no entry in the layout are placed automatically with a simple
+layered arrangement (people are expected to move them afterwards).
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from typing import cast
+
+from .check import Resolved, driver_key
+from .route import Point, Wire, route_all, route_tag
+from .svlib import PortInfo
+from .drawio import (
+    PIN,
+    PITCH,
+    PORT_H,
+    ROUTE_TAG,
+    STYLE,
+    Box,
+    add_object,
+    HEADER,
+    const_size,
+    label_size,
+    geometry,
+    merge_style,
+    new_model,
+    node_size,
+    pin_offset,
+    port_size,
+    title_size,
+    to_text,
+)
+from .schema import RULE_FIELDS, XY, Const, Layout, LayoutRules, PinRef, PortRef, num
+
+PORT_GAP = 60
+LABEL_GAP = 10  # between a net label and its pin
+
+
+@dataclass
+class Geometry:
+    nodes: dict[str, Box] = field(default_factory=dict[str, Box])
+    pins: dict[str, Box] = field(default_factory=dict[str, Box])  # absolute
+    ports: dict[str, Box] = field(default_factory=dict[str, Box])
+    consts: dict[str, Box] = field(default_factory=dict[str, Box])
+    labels: dict[str, Box] = field(default_factory=dict[str, Box])  # by sink
+    title: Box | None = None
+
+
+def _snap(v: float) -> int:
+    return int(round(v / 10.0) * 10)
+
+
+def _node_label_params(res: Resolved, name: str) -> str:
+    node = res.design.nodes[name]
+    return ", ".join(f"{k}={v}" for k, v in node.params.items())
+
+
+def node_dims(res: Resolved, name: str) -> tuple[int, int]:
+    node = res.design.nodes[name]
+    pins = res.pins[name]
+    ins = [p.name for p in pins.values() if p.direction == "input"]
+    outs = [p.name for p in pins.values() if p.direction == "output"]
+    params = _node_label_params(res, name)
+    w, h = node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
+    return w, h
+
+
+def _wire_weights(res: Resolved) -> dict[tuple[str, str], int]:
+    w: dict[tuple[str, str], int] = {}
+    for sink, src in res.sinks.items():
+        inst = sink.rpartition(".")[0]
+        if inst and isinstance(src.ref, PinRef) and src.ref.inst != inst:
+            k = (src.ref.inst, inst)
+            w[k] = w.get(k, 0) + 1
+    return w
+
+
+def layer_order(res: Resolved, names: list[str]) -> dict[str, int]:
+    """Column of each node: longest path after removing feedback wires.
+
+    Feedback is chosen with the Eades-Lin-Smyth heuristic, weighting each pair
+    of nodes by the number of wires, so a stream's 4 forward wires win over its
+    single ready wire going back.
+    """
+    weights = {k: v for k, v in _wire_weights(res).items() if k[0] in names and k[1] in names}
+    rank = {n: i for i, n in enumerate(names)}
+    remaining = set(names)
+    head: list[str] = []
+    tail: list[str] = []
+
+    def w_in(n: str) -> int:
+        return sum(v for (a, b), v in weights.items() if b == n and a in remaining and a != n)
+
+    def w_out(n: str) -> int:
+        return sum(v for (a, b), v in weights.items() if a == n and b in remaining and b != n)
+
+    while remaining:
+        changed = True
+        while changed:
+            changed = False
+            for n in sorted(remaining, key=rank.__getitem__):
+                if n in remaining and w_out(n) == 0 and w_in(n) > 0:
+                    tail.insert(0, n)
+                    remaining.discard(n)
+                    changed = True
+            for n in sorted(remaining, key=rank.__getitem__):
+                if n in remaining and w_in(n) == 0:
+                    head.append(n)
+                    remaining.discard(n)
+                    changed = True
+        if remaining:
+            n = max(sorted(remaining, key=rank.__getitem__), key=lambda m: w_out(m) - w_in(m))
+            head.append(n)
+            remaining.discard(n)
+    order = head + tail
+    pos = {n: i for i, n in enumerate(order)}
+    layer: dict[str, int] = {}
+    for n in order:
+        preds = [a for (a, b) in weights if b == n and pos[a] < pos[n]]
+        layer[n] = max((layer[p] + 1 for p in preds), default=0)
+    return layer
+
+
+def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
+    """Fill in positions for everything that has none. Returns the full layout."""
+    d = res.design
+    lay = layout.model_copy(deep=True)
+    # Drop entries for things that no longer exist.
+    lay.nodes = {k: v for k, v in lay.nodes.items() if k in d.nodes}
+    lay.ports = {k: v for k, v in lay.ports.items() if k in d.ports}
+    const_sinks = {s for s, src in res.sinks.items() if isinstance(src.ref, Const)}
+    lay.consts = {k: v for k, v in lay.consts.items() if k in const_sinks}
+    labelled = label_sinks(res, lay)
+    lay.labels = {k: v for k, v in lay.labels.items() if k in labelled}
+    lay.wires = {k: v for k, v in lay.wires.items()
+                 if k in res.sinks and k not in labelled and v.points}
+    rules = lay.rules
+
+    geo = Geometry()
+    dims = {n: node_dims(res, n) for n in d.nodes}
+
+    # -- nodes -----------------------------------------------------------------
+    rel_y: dict[str, float] = {}  # pin centre relative to its node's top
+    for n in d.nodes:
+        for group in ("input", "output"):
+            names = [p.name for p in res.pins[n].values() if p.direction == group]
+            for i, pn in enumerate(names):
+                rel_y[f"{n}.{pn}"] = pin_offset(i) + PIN / 2
+
+    placed = [n for n in d.nodes if n in lay.nodes]
+    new = [n for n in d.nodes if n not in lay.nodes]
+    if new:
+        if placed:
+            x0 = min(lay.nodes[n].x for n in placed)
+            y0 = max(lay.nodes[n].y + dims[n][1] for n in placed) + 80
+        else:
+            x0, y0 = 300, 120
+        layers = layer_order(res, new)
+        ncols = max(layers.values()) + 1
+        col_w = [max((dims[n][0] for n in new if layers[n] == c), default=0) for c in range(ncols)]
+        rank = {n: i for i, n in enumerate(new)}
+        for c in range(ncols):
+            col = [n for n in new if layers[n] == c]
+            x = x0 + sum(col_w[:c]) + rules.column_gap * c
+            # Put each node where most wires from already placed nodes come in straight.
+            want: dict[str, float | None] = {}
+            for n in col:
+                votes: dict[float, int] = {}
+                for p in res.pins[n].values():
+                    src = res.sinks.get(f"{n}.{p.name}") if p.direction == "input" else None
+                    if src is None or not isinstance(src.ref, PinRef) or src.ref.inst not in lay.nodes:
+                        continue
+                    y = lay.nodes[src.ref.inst].y + rel_y[src.ref.key] - rel_y[f"{n}.{p.name}"]
+                    votes[y] = votes.get(y, 0) + 1
+                want[n] = max(votes, key=lambda y: (votes[y], -y)) if votes else None
+            cursor: float | None = None
+            for n in sorted(col, key=lambda n: (want[n] is None, want[n] or 0.0, rank[n])):
+                wy = want[n]
+                y = (wy if wy is not None else (cursor if cursor is not None else y0))
+                if cursor is not None:
+                    y = max(y, cursor)
+                lay.nodes[n] = XY(x=_snap(x), y=_snap(y))
+                cursor = _snap(y) + dims[n][1] + rules.row_gap
+    for n in d.nodes:
+        p = lay.nodes[n]
+        w, h = dims[n]
+        geo.nodes[n] = Box(p.x, p.y, w, h)
+        for pi in res.pins[n].values():
+            k = f"{n}.{pi.name}"
+            px = p.x - PIN / 2 if pi.direction == "input" else p.x + w - PIN / 2
+            geo.pins[k] = Box(px, p.y + rel_y[k] - PIN / 2, PIN, PIN)
+
+    boxes = list(geo.nodes.values())
+    min_x = min((b.x for b in boxes), default=300.0)
+    max_r = max((b.right for b in boxes), default=600.0)
+    max_b = max((b.bottom for b in boxes), default=200.0)
+
+    def center_y(b: Box) -> float:
+        return b.y + b.h / 2
+
+    # -- ports -----------------------------------------------------------------
+    # Inputs in one column at the far left, outputs in one at the far right, each
+    # at the height of the pin it connects to. A column has a single width (the
+    # longest name) so both edges line up; the gap to the blocks grows with the
+    # number of ports, leaving a routing track for each.
+    side: dict[str, list[str]] = {
+        k: [p for p, port in d.ports.items() if port.dir == k] for k in ("input", "output")
+    }
+    side_w = {k: max((port_size(p)[0] for p in v), default=60) for k, v in side.items()}
+    col_x = {
+        "input": _snap(min_x - PORT_GAP - 10 * len(side["input"]) - side_w["input"]),
+        "output": _snap(max_r + PORT_GAP + 10 * len(side["output"])),
+    }
+    port_rank = {p: i for i, p in enumerate(d.ports)}
+    top_y = min((b.y for b in boxes), default=120.0) + HEADER
+    for direction, names in side.items():
+        # (wanted centre y, faces its pin directly, rank, name)
+        wanted: list[tuple[float, bool, int, str]] = []
+        reach: dict[str, float] = {}  # how far the port's wire has to go
+        label_only: list[str] = []  # no wire: stacked above the others
+        for pname in names:
+            if pname in lay.ports:
+                continue
+            if rules.port_order == "yaml":
+                wanted.append((top_y, True, port_rank[pname], pname))
+                continue
+            if direction == "input":
+                pins = [s for s in res.fanout.get(pname, []) if s in geo.pins and s not in labelled]
+                if not pins and res.fanout.get(pname):  # drawn only as net labels
+                    label_only.append(pname)
+                    continue
+                near = any(geo.nodes[s.rpartition(".")[0]].x <= min_x for s in pins)
+            else:
+                if pname in labelled:  # drawn only as a net label
+                    label_only.append(pname)
+                    continue
+                src = res.sinks.get(pname)
+                pins = ([src.ref.key] if src is not None and isinstance(src.ref, PinRef)
+                        and src.ref.key in geo.pins else [])
+                near = any(geo.nodes[k.rpartition(".")[0]].right >= max_r for k in pins)
+            ys = [center_y(geo.pins[k]) for k in pins]
+            reach[pname] = min((abs(geo.pins[k].x - col_x[direction]) for k in pins), default=1e9)
+            wanted.append((min(ys) if ys else max_b + 20, near, port_rank[pname], pname))
+        # Ports facing their pin first (in a stack as tall as the pin pitch, so
+        # they line up with the pins), then the others in the nearest free slot.
+        taken = [lay.ports[p].y for p in names if p in lay.ports]
+        last: float | None = None
+        by_yaml = rules.port_order == "yaml"
+
+        def order(w: tuple[float, bool, int, str]) -> tuple[float, int]:
+            return (0.0, w[2]) if by_yaml else (w[0], w[2])
+
+        for cy, _near, _r, pname in sorted((w for w in wanted if w[1]), key=order):
+            y = cy - PORT_H / 2
+            if last is not None:
+                y = max(y, last + PITCH)
+            last = y
+            taken.append(y)
+            lay.ports[pname] = XY(x=col_x[direction], y=num(y))
+        # Of the others, the one with the shortest wire gets its slot first: a
+        # port feeding a block far away needs a routed wire anyway.
+        far = sorted((w for w in wanted if not w[1]), key=lambda w: (reach[w[3]], w[0], w[2]))
+        for cy, _near, _r, pname in far:
+            base = cy - PORT_H / 2
+            y = base
+            for k in range(1, 1000):
+                if all(abs(y - t) >= PITCH for t in taken):
+                    break
+                y = base + (k + 1) // 2 * PITCH * (1 if k % 2 else -1)
+            taken.append(y)
+            lay.ports[pname] = XY(x=col_x[direction], y=num(y))
+        top = min(taken, default=top_y - PORT_H / 2 + PITCH * len(label_only))
+        for k, pname in enumerate(reversed(label_only)):
+            lay.ports[pname] = XY(x=col_x[direction], y=num(top - PITCH * (k + 1)))
+    lay.ports = {p: lay.ports[p] for p in d.ports}  # file order = YAML order
+    lay.nodes = {n: lay.nodes[n] for n in d.nodes}
+    for pname, port in d.ports.items():
+        p = lay.ports[pname]
+        geo.ports[pname] = Box(p.x, p.y, side_w[port.dir], PORT_H)
+
+    # -- constants -------------------------------------------------------------
+    for sink in res.sinks:
+        src = res.sinks[sink]
+        if not isinstance(src.ref, Const):
+            continue
+        w, h = const_size(src.ref.text)
+        if sink not in lay.consts:
+            target = geo.pins.get(sink) or geo.ports.get(sink)
+            assert target is not None
+            lay.consts[sink] = XY(x=_snap(target.x - 50 - w), y=num(center_y(target) - h / 2))
+        c = lay.consts[sink]
+        geo.consts[sink] = Box(c.x, c.y, w, h)
+
+    # -- net labels: next to the pin (left of a sink, right of a driver) ----------
+    for sink, (pname, on_output) in labelled.items():
+        w, h = label_size(pname)
+        if sink not in lay.labels:
+            if on_output:
+                r = res.sinks[sink].ref
+                assert isinstance(r, PinRef)
+                pin = geo.pins[r.key]
+                x = pin.right + LABEL_GAP
+            else:
+                pin = geo.pins.get(sink) or geo.ports[sink]
+                x = pin.x - LABEL_GAP - w
+            lay.labels[sink] = XY(x=num(x), y=num(center_y(pin) - h / 2))
+        c = lay.labels[sink]
+        geo.labels[sink] = Box(c.x, c.y, w, h)
+
+    # -- title -----------------------------------------------------------------
+    tw, th = title_size(len(d.parameters))
+    if lay.title is None:
+        all_boxes = (boxes + list(geo.ports.values()) + list(geo.consts.values())
+                     + list(geo.labels.values()))
+        x = min((b.x for b in all_boxes), default=0.0)
+        y = min((b.y for b in all_boxes), default=0.0)
+        lay.title = XY(x=_snap(x), y=_snap(y - th - 40))
+    geo.title = Box(lay.title.x, lay.title.y, tw, th)
+    return lay, geo
+
+
+def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
+    """Build the .drawio text. Also returns the layout with auto-placed entries."""
+    d = res.design
+    lay, geo = auto_layout(res, layout)
+    labelled = label_sinks(res, lay)
+
+    mxfile = ET.Element("mxfile", {"host": "graphical-rtl", "type": "device"})
+    diagram = ET.SubElement(mxfile, "diagram", {"id": f"grtl-{d.top}", "name": d.top})
+    _model, root = new_model(diagram)
+
+    for text in lay.decorations:
+        root.append(ET.fromstring(text))
+
+    # -- title -----------------------------------------------------------------
+    assert geo.title is not None
+    attrs = {"grtl": "design", "top": d.top, "filelist": d.filelist,
+             "logic_modules": ", ".join(d.logic_modules)}
+    label = "<b>%top%</b>"
+    for k, v in d.parameters.items():
+        attrs[f"param_{k}"] = str(v)
+        label += f"<br>{k} = %param_{k}%"
+    attrs.update(rule_attrs(lay.rules))
+    add_object(root, "grtl:design", label, attrs, STYLE["design"], "1", geo.title)
+
+    # -- ports -----------------------------------------------------------------
+    for pname, port in d.ports.items():
+        t = res.port_types.get(pname)
+        style = _colored(STYLE["port_in" if port.dir == "input" else "port_out"],
+                         color_of(lay.rules, pname), font=True)
+        o = add_object(root, f"port:{pname}", "%name%",
+                       {"grtl": "port", "name": pname, "dir": port.dir, "type": port.type or ""},
+                       style, "1", geo.ports[pname])
+        if t is not None:
+            o.set("tooltip", t.full_type)
+
+    # -- nodes -----------------------------------------------------------------
+    for iname, node in d.nodes.items():
+        m = res.modules[node.module]
+        add_node(root, node.kind, iname, node.module,
+                 {k: str(v) for k, v in node.params.items()}, [p.name for p in m.params],
+                 node.unused, list(res.pins[iname].values()), geo.nodes[iname])
+
+    # -- constants -------------------------------------------------------------
+    for sink, src in res.sinks.items():
+        if isinstance(src.ref, Const):
+            add_object(root, f"const:{sink}", "%value%", {"grtl": "const", "value": src.ref.text},
+                       STYLE["const"], "1", geo.consts[sink])
+
+    # -- net labels ------------------------------------------------------------
+    for sink, box in geo.labels.items():
+        pname, on_output = labelled[sink]
+        style = merge_style(STYLE["label"], STYLE["label_out"]) if on_output else STYLE["label"]
+        style = _colored(style, color_of(lay.rules, pname), font=True)
+        add_object(root, f"label:{sink}", "%name%", {"grtl": "label", "name": pname},
+                   style, "1", box)
+
+    # -- wires -----------------------------------------------------------------
+    routes = route_wires(res, lay, geo)
+    for sink, src in res.sinks.items():
+        r = src.ref
+        if sink in geo.labels and not labelled[sink][1]:
+            source = f"label:{sink}"
+        elif isinstance(r, Const):
+            source = f"const:{sink}"
+        elif isinstance(r, PinRef):
+            source = f"pin:{r.key}"
+        else:
+            assert isinstance(r, PortRef)
+            source = f"port:{r.port}"
+        target = f"pin:{sink}" if "." in sink else f"port:{sink}"
+        if sink in geo.labels and labelled[sink][1]:
+            target = f"label:{sink}"
+        style = STYLE["wire"]
+        if res.sink_type(sink).width > 1:
+            style = merge_style(style, STYLE["wire_bus"])
+        if src.invert:
+            style = merge_style(style, STYLE["wire_inv"])
+        style = _colored(style, color_of(lay.rules, driver_key(src), sink if "." not in sink else None))
+        if sink in geo.labels:
+            points = []
+        elif sink in lay.wires:  # bends drawn by hand
+            points = lay.wires[sink].points
+        else:
+            points = routes.get(sink, [])
+            if points:  # tagged, so that an untouched automatic route is not saved
+                style = merge_style(style, f"{ROUTE_TAG}={route_tag(points)};")
+        c = ET.SubElement(root, "mxCell", {"id": f"wire:{sink}", "style": style, "edge": "1",
+                                           "parent": "1", "source": source, "target": target})
+        geometry(c, relative=True, points=points)
+
+    for text in lay.pages:
+        mxfile.append(ET.fromstring(text))
+
+    return to_text(mxfile), lay
+
+
+def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[str, str],
+             param_names: list[str], unused: list[str], pins: list[PortInfo], box: Box) -> None:
+    """A block / logic node with its pins (inputs left, outputs right)."""
+    attrs = {"grtl": kind, "instance": iname, "module": module}
+    for pn in param_names:
+        attrs[f"param_{pn}"] = params.get(pn, "")
+    if any(p.direction == "output" for p in pins):
+        attrs["unused"] = ", ".join(unused)
+    shown = ", ".join(f"{k}=%param_{k}%" for k, v in params.items() if v != "")
+    label = ('<b>%instance%</b><br><font style="font-size:10px">%module%'
+             + (f" #({shown})" if shown else "") + "</font>")
+    add_object(root, f"node:{iname}", label, attrs, STYLE[kind], "1", box)
+    index = {"input": 0, "output": 0}
+    for pi in pins:
+        i = index.get(pi.direction, 0)
+        index[pi.direction] = i + 1
+        x = -PIN / 2 if pi.direction == "input" else box.w - PIN / 2
+        style = STYLE["pin_in" if pi.direction == "input" else "pin_out"]
+        if pi.name in unused:
+            style = merge_style(style, STYLE["pin_unused"])
+        o = add_object(root, f"pin:{iname}.{pi.name}", "%port%",
+                       {"grtl": "pin", "port": pi.name, "dir": pi.direction},
+                       style, f"node:{iname}", Box(x, pin_offset(i), PIN, PIN))
+        o.set("tooltip", pi.full_type)
+
+
+def wire_ends(res: Resolved, geo: Geometry, sink: str) -> tuple[Point, Point] | None:
+    """Connection points (driver right edge, sink left edge) of a wire."""
+    def mid(b: Box, right: bool) -> Point:
+        return (b.right if right else b.x, b.y + b.h / 2)
+
+    r = res.sinks[sink].ref
+    label = geo.labels.get(sink)
+    if label is not None and not isinstance(r, PinRef):
+        sb = label
+    elif isinstance(r, PinRef):
+        sb = geo.pins.get(r.key)
+    elif isinstance(r, PortRef):
+        sb = geo.ports.get(r.port)
+    else:
+        sb = geo.consts.get(sink)
+    db = geo.pins.get(sink) if "." in sink else geo.ports.get(sink)
+    if label is not None and isinstance(r, PinRef):
+        db = label
+    if sb is None or db is None:
+        return None
+    return mid(sb, True), mid(db, False)
+
+
+def route_wires(res: Resolved, lay: Layout, geo: Geometry) -> dict[str, list[Point]]:
+    """Automatic bends for every wire that has none drawn by hand."""
+    def grow(b: Box, m: float) -> Box:
+        return Box(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m)
+
+    obstacles = [grow(b, 10) for b in geo.nodes.values()]
+    small = list(geo.ports.values()) + list(geo.consts.values()) + list(geo.labels.values())
+    obstacles += [grow(b, 5) for b in small]
+    if geo.title is not None:
+        obstacles.append(grow(geo.title, 5))
+    wires: list[Wire] = []
+    fixed: list[tuple[str, list[Point]]] = []
+    for sink, src in res.sinks.items():
+        ends = wire_ends(res, geo, sink)
+        if ends is None or sink in geo.labels:
+            continue
+        net = driver_key(src) or f"const:{sink}"
+        if sink in lay.wires:
+            fixed.append((net, [ends[0], *lay.wires[sink].points, ends[1]]))
+        else:
+            wires.append(Wire(sink, net, ends[0], ends[1]))
+    # Keep wires between the port columns: going round behind a column of ports
+    # reads worse than crossing a wire.
+    ports = list(geo.ports.values())
+    xlim = (min(b.x for b in ports), max(b.right for b in ports)) if ports else None
+    return route_all(obstacles, wires, fixed, lay.rules.bend_cost, lay.rules.cross_cost, xlim)
+
+
+def label_sinks(res: Resolved, lay: Layout) -> dict[str, tuple[str, bool]]:
+    """Wires drawn as a net label: sink -> (port name, label sits on an output).
+
+    Input port: the label stands left of the pin it drives. Output port: the
+    label stands right of the pin driving it. A wire gets a label if the layout
+    already has one for it (drawn in draw.io) or if the port matches
+    `rules.net_labels`.
+    """
+    def wanted(sink: str, port: str) -> bool:
+        return sink in lay.labels or any(fnmatch.fnmatchcase(port, p) for p in lay.rules.net_labels)
+
+    out: dict[str, tuple[str, bool]] = {}
+    for sink, src in res.sinks.items():
+        r = src.ref
+        if isinstance(r, PortRef):
+            if wanted(sink, r.port):
+                out[sink] = (r.port, False)
+        elif isinstance(r, PinRef) and "." not in sink and wanted(sink, sink):
+            out[sink] = (sink, True)
+    return out
+
+
+def rule_attrs(rules: LayoutRules) -> dict[str, str]:
+    """Layout rules as attributes of the title box (editable with Edit Data)."""
+    out: dict[str, str] = {}
+    for k in RULE_FIELDS:
+        v: object = getattr(rules, k)
+        if isinstance(v, list):
+            text = ", ".join(str(x) for x in cast(list[object], v))
+        elif isinstance(v, dict):
+            text = ", ".join(f"{a}={b}" for a, b in cast(dict[str, str], v).items())
+        else:
+            text = str(v)
+        out[f"rule_{k}"] = text
+    return out
+
+
+def color_of(rules: LayoutRules, *names: str | None) -> str | None:
+    """Colour of the first rule matching any of the names (port / driving pin)."""
+    for pat, color in rules.colors.items():
+        if any(n is not None and fnmatch.fnmatchcase(n, pat) for n in names):
+            return color
+    return None
+
+
+def _colored(style: str, color: str | None, font: bool = False) -> str:
+    if color is None:
+        return style
+    return merge_style(style, f"strokeColor={color};" + (f"fontColor={color};" if font else ""))

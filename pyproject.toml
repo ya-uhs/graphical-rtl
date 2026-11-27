@@ -1,0 +1,33 @@
+[project]
+name = "graphical-rtl"
+version = "0.1.0"
+description = "Draw top-level connections in draw.io, keep them as YAML, generate SystemVerilog"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.14.4",
+    "pyslang==12.2.0",
+    "ruamel-yaml>=0.19.1",
+]
+
+[project.scripts]
+grtl = "graphical_rtl.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+reportMissingModuleSource = false  # pyslang submodules are compiled (stubs only)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,55 @@
+# Layout of the .drawio diagram (positions, wire bends, decorations).
+# Written by graphical-rtl; usually edited through draw.io.
+# rules: how export draws the diagram. Edit freely, then `make generate`
+# (`make relayout` to place everything again). See docs/usage.md.
+rules:
+  net_labels: [clk, rst_n, s_axis_*]
+  port_order: pin
+  column_gap: 200
+  row_gap: 80
+  bend_cost: 40
+  cross_cost: 120
+  colors: {clk: '#e07000', rst_n: '#7e3fbf'}
+title: {x: 10, y: -50}
+nodes:
+  u_sel_and: {x: 300, y: 120}
+  u_tpg: {x: 300, y: 290}
+  u_sel_reg: {x: 830, y: 80}
+  u_mux: {x: 1150, y: 190}
+  u_bright: {x: 1590, y: 170}
+  u_oreg: {x: 2020, y: 150}
+  u_stats: {x: 2450, y: 130}
+ports:
+  cfg_use_tpg: {x: 10, y: 162}
+  cfg_tpg_en: {x: 10, y: 182}
+  cfg_pattern: {x: 10, y: 392}
+  cfg_offset: {x: 10, y: 252}
+  m_axis_tready: {x: 10, y: 292}
+  s_axis_tlast: {x: 10, y: 142}
+  s_axis_tuser: {x: 10, y: 122}
+  s_axis_tvalid: {x: 10, y: 102}
+  s_axis_tdata: {x: 10, y: 82}
+  rst_n: {x: 10, y: 62}
+  clk: {x: 10, y: 42}
+  m_axis_tdata: {x: 2860, y: 192}
+  m_axis_tvalid: {x: 2860, y: 212}
+  m_axis_tuser: {x: 2860, y: 232}
+  m_axis_tlast: {x: 2860, y: 252}
+  stats: {x: 2860, y: 272}
+  s_axis_tready: {x: 2860, y: 172}
+labels:
+  s_axis_tready: {x: 1405, y: 232}
+  u_sel_reg.clk: {x: 775, y: 122}
+  u_sel_reg.rst_n: {x: 765, y: 142}
+  u_tpg.clk: {x: 245, y: 332}
+  u_tpg.rst_n: {x: 235, y: 352}
+  u_mux.s0_axis_tdata: {x: 1035, y: 252}
+  u_mux.s0_axis_tvalid: {x: 1025, y: 272}
+  u_mux.s0_axis_tuser: {x: 1035, y: 292}
+  u_mux.s0_axis_tlast: {x: 1035, y: 312}
+  u_bright.clk: {x: 1535, y: 212}
+  u_bright.rst_n: {x: 1525, y: 232}
+  u_oreg.clk: {x: 1965, y: 192}
+  u_oreg.rst_n: {x: 1955, y: 212}
+  u_stats.clk: {x: 2395, y: 172}
+  u_stats.rst_n: {x: 2385, y: 192}

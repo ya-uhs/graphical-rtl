@@ -1,0 +1,471 @@
+"""draw.io -> YAML.
+
+Nothing ambiguous is guessed. These are errors, reported with the draw.io cell
+ids involved: floating wires, wires to shapes without attributes, shapes with
+missing attributes, unconnected pins, width mismatches, pins driven twice.
+Shapes that are not part of the circuit (text, frames ...) are kept verbatim as
+decorations in the layout file.
+"""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from .check import DesignError, resolve
+from .drawio import INVERT_MARK, ROUTE_TAG, Cell, page_model, raw, read_cells, read_pages, split_list
+from .schema import (
+    NODE_KINDS,
+    RULE_FIELDS,
+    XY,
+    BlockNode,
+    Design,
+    InstanceNode,
+    Layout,
+    LayoutRules,
+    LogicNode,
+    TopPort,
+    WireLayout,
+    canon_param_value,
+    num,
+    parse_const,
+    sink_of,
+)
+from .route import route_tag
+from .svlib import SvError, SvLibrary
+
+
+class ImportFailed(Exception):
+    def __init__(self, messages: list[str]):
+        super().__init__("\n".join(messages))
+        self.messages = messages
+
+
+@dataclass
+class Imported:
+    design: Design
+    layout: Layout
+    # Validation result of the imported design (for callers that need it).
+    cells: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+
+
+@dataclass(frozen=True)
+class _End:
+    kind: str  # pin | port | const | block | deco | float | other
+    name: str = ""  # sink/driver text ("u_x.a", "clk", const value)
+    direction: str = ""  # pin/port: input | output | inout
+    cell: str = ""
+
+    @property
+    def is_driver(self) -> bool:
+        return (
+            (self.kind == "pin" and self.direction == "output")
+            or (self.kind == "port" and self.direction == "input")
+            or self.kind == "const"
+            or (self.kind == "label" and self.direction != "output")
+        )
+
+    @property
+    def is_sink(self) -> bool:
+        return (
+            (self.kind == "pin" and self.direction == "input")
+            or (self.kind == "port" and self.direction == "output")
+            or (self.kind == "label" and self.direction == "output")
+        )
+
+
+SEMANTIC = ("design", "pin", "port", "const", "label") + NODE_KINDS
+
+
+def load_library(base_dir: Path, filelist: str) -> SvLibrary:
+    return SvLibrary.from_filelist(base_dir / filelist)
+
+
+def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Imported:
+    errors: list[str] = []
+
+    def bad(msg: str, *cells: str) -> None:
+        ids = ", ".join(c for c in cells if c)
+        errors.append(f"{msg}  [cell: {ids}]" if ids else msg)
+
+    try:
+        pages = read_pages(text)
+        if not pages:
+            raise ImportFailed(["the file has no pages"])
+        cells = read_cells(page_model(pages[0]))
+    except (ET.ParseError, ValueError) as e:
+        raise ImportFailed([f"cannot read draw.io file: {e}"]) from e
+
+    by_id = {c.id: c for c in cells}
+    root_ids = {c.id for c in cells if c.parent is None}
+    layer_ids = [c.id for c in cells if c.parent in root_ids and not c.vertex and not c.edge]
+    first_layer = layer_ids[0] if layer_ids else "1"
+
+    def abs_xy(c: Cell) -> tuple[float, float]:
+        assert c.box is not None
+        x, y = c.box.x, c.box.y
+        p = by_id.get(c.parent or "")
+        while p is not None and p.vertex and p.box is not None:
+            x, y = x + p.box.x, y + p.box.y
+            p = by_id.get(p.parent or "")
+        return x, y
+
+    def offset_of(parent: str | None) -> tuple[float, float]:
+        p = by_id.get(parent or "")
+        if p is None or not p.vertex or p.box is None:
+            return 0.0, 0.0
+        return abs_xy(p)
+
+    for c in cells:
+        if c.grtl is not None and c.grtl not in SEMANTIC:
+            bad(f"unknown grtl kind '{c.grtl}'", c.id)
+
+    # -- design (title) shape --------------------------------------------------
+    designs = [c for c in cells if c.grtl == "design"]
+    if len(designs) != 1:
+        raise ImportFailed(
+            ["no design shape (grtl=design: top, filelist) on the first page"]
+            if not designs
+            else [f"more than one design shape  [cell: {', '.join(c.id for c in designs)}]"]
+        )
+    dc = designs[0]
+    top = dc.attrs.get("top", "").strip()
+    filelist = dc.attrs.get("filelist", "").strip()
+    if not top or not filelist:
+        raise ImportFailed([f"design shape needs 'top' and 'filelist' attributes  [cell: {dc.id}]"])
+    parameters: dict[str, int] = {}
+    for k, v in dc.attrs.items():
+        if k.startswith("param_") and v.strip():
+            pv = canon_param_value(v)
+            if not isinstance(pv, int):
+                bad(f"top parameter {k[6:]}: '{v}' is not an integer", dc.id)
+                continue
+            parameters[k[6:]] = pv
+    rules = _read_rules(dc, bad)
+    if lib is None:
+        try:
+            lib = load_library(base_dir, filelist)
+        except SvError as e:
+            raise ImportFailed([str(e)]) from e
+    mods = lib.modules
+
+    # -- blocks and pins ---------------------------------------------------------
+    node_cell: dict[str, str] = {}  # inst -> cell id
+    inst_of_cell: dict[str, str] = {}
+    node_raw: dict[str, tuple[str, str, dict[str, int | str], list[str]]] = {}
+    for c in cells:
+        if c.grtl not in NODE_KINDS:
+            continue
+        inst = c.attrs.get("instance", "").strip()
+        module = c.attrs.get("module", "").strip()
+        if not inst or not module:
+            bad(f"{c.grtl} shape without 'instance' or 'module' attribute", c.id)
+            continue
+        if inst in node_cell:
+            bad(f"instance name '{inst}' is used by two shapes (rename one: Edit Data, Ctrl/Cmd+M)",
+                node_cell[inst], c.id)
+            continue
+        if c.box is None:
+            bad(f"{inst}: shape has no geometry", c.id)
+            continue
+        node_cell[inst] = c.id
+        inst_of_cell[c.id] = inst
+        params = {
+            k[6:]: canon_param_value(v.strip())
+            for k, v in c.attrs.items()
+            if k.startswith("param_") and v.strip()
+        }
+        node_raw[inst] = (c.grtl, module, params, split_list(c.attrs.get("unused", "")))
+
+    pin_cell: dict[str, str] = {}  # "inst.port" -> cell id
+    ends: dict[str, _End] = {}  # cell id -> what a wire attached to it means
+    for c in cells:
+        if c.grtl != "pin":
+            continue
+        inst = inst_of_cell.get(c.parent or "")
+        if inst is None:
+            bad("pin is not inside a block", c.id)
+            continue
+        port = c.attrs.get("port", "").strip()
+        if not port:
+            bad(f"{inst}: pin without 'port' attribute", c.id)
+            continue
+        key = f"{inst}.{port}"
+        if key in pin_cell:
+            bad(f"{key}: two pins for the same port", pin_cell[key], c.id)
+            continue
+        pin_cell[key] = c.id
+        module = node_raw[inst][1]
+        m = mods.get(module)
+        if m is None:
+            ends[c.id] = _End("other", cell=c.id)  # module error is reported by validation
+            continue
+        pi = m.port(port)
+        if pi is None:
+            bad(f"{key}: module '{module}' has no port '{port}' (stale pin?)", c.id)
+            ends[c.id] = _End("other", cell=c.id)
+            continue
+        ends[c.id] = _End("pin", key, pi.direction, c.id)
+
+    for c in cells:
+        if c.id in inst_of_cell:
+            ends[c.id] = _End("block", inst_of_cell[c.id], cell=c.id)
+
+    # -- ports and constants -----------------------------------------------------
+    port_cell: dict[str, str] = {}
+    port_raw: dict[str, tuple[str, str | None]] = {}
+    for c in cells:
+        if c.grtl != "port":
+            continue
+        name = c.attrs.get("name", "").strip()
+        direction = c.attrs.get("dir", "").strip()
+        if not name:
+            bad("port shape without 'name' attribute", c.id)
+            continue
+        if direction not in ("input", "output"):
+            bad(f"port '{name}': dir must be input or output (got '{direction}')", c.id)
+            continue
+        if name in port_cell:
+            bad(f"port '{name}' appears twice", port_cell[name], c.id)
+            continue
+        port_cell[name] = c.id
+        port_raw[name] = (direction, c.attrs.get("type", "").strip() or None)
+        ends[c.id] = _End("port", name, direction, c.id)
+
+    const_cells: list[Cell] = []
+    for c in cells:
+        if c.grtl != "const":
+            continue
+        value = c.attrs.get("value", "").strip()
+        if parse_const(value) is None:
+            bad(f"constant '{value}': expected a sized literal (8'hFF), '0, '1 or pkg::NAME", c.id)
+            ends[c.id] = _End("other", cell=c.id)
+            continue
+        const_cells.append(c)
+        ends[c.id] = _End("const", value, cell=c.id)
+
+    # Net labels: a top-level input drawn next to the pin it drives. Whether the
+    # name is an input port is checked with the rest of the design.
+    for c in cells:
+        if c.grtl != "label":
+            continue
+        name = c.attrs.get("name", "").strip()
+        if not name:
+            bad("net label without 'name' attribute", c.id)
+            ends[c.id] = _End("other", cell=c.id)
+            continue
+        const_cells.append(c)
+        # A label naming an output port stands for that port as a sink.
+        direction = "output" if port_raw.get(name, ("", None))[0] == "output" else ""
+        ends[c.id] = _End("label", name, direction, c.id)
+
+    # -- wires -------------------------------------------------------------------
+    # sink -> [(edge, driver, invert, sink end)]
+    wires: dict[str, list[tuple[Cell, _End, bool, _End]]] = {}
+    const_uses: dict[str, list[str]] = {c.id: [] for c in const_cells}
+    wire_ids: set[str] = set()
+    for e in cells:
+        if not e.edge:
+            continue
+        s = ends.get(e.source or "") or _End("float" if not e.source else "deco", cell=e.source or "")
+        t = ends.get(e.target or "") or _End("float" if not e.target else "deco", cell=e.target or "")
+        if s.kind in ("float", "deco") and t.kind in ("float", "deco"):
+            continue  # a decoration edge
+        wire_ids.add(e.id)
+        if "other" in (s.kind, t.kind):
+            continue
+        problems = False
+        for end in (s, t):
+            if end.kind == "float":
+                bad("floating wire: one end is not attached to a pin/port/constant", e.id)
+                problems = True
+            elif end.kind == "deco":
+                bad("wire connects to a shape without grtl attributes", e.id, end.cell)
+                problems = True
+            elif end.kind == "block":
+                bad(f"wire is attached to the body of '{end.name}', not to a pin", e.id, end.cell)
+                problems = True
+            elif end.direction == "inout":
+                bad(f"{end.name}: inout ports are not supported", e.id)
+                problems = True
+        if problems:
+            continue
+        if s.is_driver and t.is_sink:
+            driver, sink, sink_at_target = s, t, True
+        elif t.is_driver and s.is_sink:
+            driver, sink, sink_at_target = t, s, False
+        else:
+            what = "two drivers (outputs)" if s.is_driver else "two inputs"
+            bad(f"wire connects {what}: {s.name} - {t.name}", e.id)
+            continue
+        end_arrow = e.style.get("endArrow", "classic")
+        start_arrow = e.style.get("startArrow", "none")
+        sink_arrow, driver_arrow = (end_arrow, start_arrow) if sink_at_target else (start_arrow, end_arrow)
+        if driver_arrow == INVERT_MARK:
+            bad("inversion bubble must be on the input (sink) end of the wire", e.id)
+            continue
+        invert = sink_arrow == INVERT_MARK
+        if invert and driver.kind == "const":
+            bad("constants cannot be inverted: change the value instead", e.id)
+            continue
+        wires.setdefault(sink.name, []).append((e, driver, invert, sink))
+        if sink.kind == "label":
+            const_uses[sink.cell].append(e.id)
+        if driver.kind in ("const", "label"):
+            const_uses[driver.cell].append(e.id)
+
+    sources: dict[str, str] = {}
+    for sink, ws in wires.items():
+        if len(ws) > 1:
+            bad(f"{sink} is driven by {len(ws)} wires", *(w[0].id for w in ws))
+            continue
+        _e, driver, invert, _sink = ws[0]
+        sources[sink] = ("~" if invert else "") + driver.name
+    for c in const_cells:
+        n = len(const_uses[c.id])
+        if n != 1:
+            what = (f"net label {c.attrs.get('name', '')}" if c.grtl == "label"
+                    else f"constant {c.attrs.get('value', '')}")
+            bad(f"{what} must connect to exactly one pin (has {n}); copy it for each pin",
+                c.id, *const_uses[c.id])
+
+    # -- decorations ---------------------------------------------------------------
+    semantic_ids = set(ends) | wire_ids | {dc.id}
+    decorations: list[str] = []
+    for c in cells:
+        if c.id in semantic_ids or c.id in root_ids or c.id == first_layer:
+            continue
+        if c.parent in semantic_ids:
+            bad("shapes inside circuit shapes are not supported (move it out)", c.id, c.parent or "")
+            continue
+        elem = c.elem
+        if c.parent == first_layer and first_layer != "1":
+            elem = ET.fromstring(ET.tostring(elem))
+            mx = elem if elem.tag == "mxCell" else elem.find("mxCell")
+            if mx is not None:
+                mx.set("parent", "1")
+        decorations.append(raw(elem))
+
+    # -- design ----------------------------------------------------------------------
+    def pos(cid: str) -> tuple[float, float]:
+        return abs_xy(by_id[cid])
+
+    ports: dict[str, TopPort] = {}
+    for name in sorted(port_cell, key=lambda n: (pos(port_cell[n])[1], pos(port_cell[n])[0])):
+        direction, ptype = port_raw[name]
+        ports[name] = TopPort.model_validate(
+            {"dir": direction, "type": ptype, "from": sources.get(name) if direction == "output" else None}
+        )
+    nodes: dict[str, InstanceNode] = {}
+    for inst in sorted(node_cell, key=lambda n: (pos(node_cell[n])[0], pos(node_cell[n])[1])):
+        kind, module, params, unused = node_raw[inst]
+        m = mods.get(module)
+        order = [p.name for p in m.ports] if m else []
+        connect = {p: sources[sink_of(inst, p)] for p in order if sink_of(inst, p) in sources}
+        data = {"kind": kind, "module": module, "params": params, "connect": connect, "unused": unused}
+        nodes[inst] = LogicNode.model_validate(data) if kind == "logic" else BlockNode.model_validate(data)
+    for sink in sources:
+        inst, _, port = sink.rpartition(".")
+        if inst and inst in node_raw and mods.get(node_raw[inst][1]) is None:
+            nodes[inst].connect[port] = sources[sink]
+
+    design = Design(
+        top=top,
+        filelist=filelist,
+        logic_modules=split_list(dc.attrs.get("logic_modules", "")),
+        parameters=parameters,
+        ports=ports,
+        nodes=nodes,
+    )
+
+    # -- layout ----------------------------------------------------------------------
+    def xy(cid: str) -> XY:
+        x, y = pos(cid)
+        return XY(x=num(x), y=num(y))
+
+    layout = Layout(
+        rules=rules,
+        title=xy(dc.id),
+        nodes={n: xy(node_cell[n]) for n in nodes},
+        ports={n: xy(port_cell[n]) for n in ports},
+        consts={},
+        wires={},
+        decorations=decorations,
+        pages=[raw(p) for p in pages[1:]],
+    )
+    for sink, ws in wires.items():
+        e, driver, _inv, sink_end = ws[0]
+        if driver.kind == "const":
+            layout.consts[sink] = xy(driver.cell)
+        elif driver.kind == "label" or sink_end.kind == "label":
+            label = driver if driver.kind == "label" else sink_end
+            layout.labels[sink] = xy(label.cell)
+            continue  # a label's wire is always straight
+        if e.points:
+            ox, oy = offset_of(e.parent)
+            pts: list[tuple[float, float]] = [(num(x + ox), num(y + oy)) for x, y in e.points]
+            if e.style.get(ROUTE_TAG) != route_tag(pts):  # bends changed by hand: keep them
+                layout.wires[sink] = WireLayout(points=pts)
+
+    # -- validation --------------------------------------------------------------------
+    ref_cells: dict[str, list[str]] = {}
+    for inst, cid in node_cell.items():
+        ref_cells[f"node:{inst}"] = [cid]
+    for key, cid in pin_cell.items():
+        ref_cells[f"pin:{key}"] = [cid]
+    for name, cid in port_cell.items():
+        ref_cells[f"port:{name}"] = [cid]
+    for sink, ws in wires.items():
+        ref_cells[f"wire:{sink}"] = [w[0].id for w in ws]
+
+    def cells_for(ref: str) -> list[str]:
+        if ref in ref_cells:
+            return ref_cells[ref]
+        if ref.startswith("pin:"):  # pin without a shape: point at its block
+            return ref_cells.get(f"node:{ref[4:].partition('.')[0]}", [])
+        return []
+
+    try:
+        resolve(design, lib)
+    except DesignError as de:
+        for issue in de.issues:
+            ids: list[str] = []
+            for r in issue.refs:
+                ids += [i for i in cells_for(r) if i not in ids]
+            bad(issue.msg, *ids)
+
+    if errors:
+        seen: set[str] = set()
+        raise ImportFailed([m for m in errors if not (m in seen or seen.add(m))])
+    return Imported(design, layout, ref_cells)
+
+
+def _read_rules(dc: Cell, bad: Callable[..., None]) -> LayoutRules:
+    """Layout rules from the title box's rule_* attributes (defaults if absent)."""
+    data: dict[str, object] = {}
+    for k in RULE_FIELDS:
+        v = dc.attrs.get(f"rule_{k}")
+        if v is None or (not v.strip() and k not in ("net_labels", "colors")):
+            continue
+        if k == "net_labels":
+            data[k] = split_list(v)
+        elif k == "colors":  # "clk=#e07000, rst_n=#7e3fbf"
+            pairs = [item.partition("=") for item in re.split(r"[,\n]+", v) if item.strip()]
+            for pat, eq, _color in pairs:
+                if not eq:
+                    bad(f"rule_colors: '{pat.strip()}' should be <signal>=<colour>", dc.id)
+            data[k] = {pat.strip(): color.strip() for pat, eq, color in pairs if eq}
+        else:
+            data[k] = v.strip()
+    try:
+        return LayoutRules.model_validate(data)
+    except ValidationError as e:
+        for err in e.errors():
+            field_name = str(err["loc"][0]) if err["loc"] else "?"
+            bad(f"rule_{field_name}: {err['msg']}", dc.id)
+        return LayoutRules()

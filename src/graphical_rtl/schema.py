@@ -1,0 +1,360 @@
+"""YAML schemas: the connection file (<top>.yaml) and the layout file (<top>.layout.yaml).
+
+The connection file is the source of truth for the circuit. It is meant to be
+edited by AI and reviewed by people (through the draw.io view):
+
+    top: vpipe_top
+    filelist: vpipe.f
+    parameters: {H_ACTIVE: 16}
+    ports:
+      clk:    {dir: input}
+      m_data: {dir: output, from: u_reg.q}
+    nodes:
+      u_reg:
+        kind: logic
+        module: lg_reg
+        params: {W: 1}
+        connect: {clk: clk, d: "~u_and.y"}
+
+A wire is identified by its *sink* (the input side): "<instance>.<port>" for an
+instance input, or "<port>" for a top-level output port. `connect` (and `from`
+on output ports) maps each sink to exactly one source:
+
+    cfg_en           top-level input port
+    u_tpg.m_data     instance output pin
+    ~u_and.y         inverted (bubble on the sink end)
+    1'b0  8'hFF  '0  constant (sized literal, '0/'1, or pkg::ENUM_VALUE)
+
+Nodes are a discriminated union on `kind`, so new node kinds (slice, concat,
+parameter, generate...) can be added without changing existing files.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+IDENT_RE = re.compile(rf"{IDENT}\Z")
+
+# Words that cannot be used as instance, port or net names.
+SV_KEYWORDS = frozenset(
+    """
+    always always_comb always_ff always_latch and assign automatic begin bit break buf
+    byte case casex casez cell chandle class clocking cmos config const constraint
+    context continue cover default defparam design disable do edge else end endcase
+    endclass endfunction endgenerate endinterface endmodule endpackage endtask enum
+    event export extends extern final for force foreach forever fork function generate
+    genvar if iff import initial inout input int integer interface join localparam logic
+    longint macromodule module nand negedge nmos nor not or output package packed
+    parameter pmos posedge primitive program pull0 pull1 pulldown pullup real realtime
+    reg release repeat return rtran shortint shortreal signed small static string
+    struct supply0 supply1 table task time tran tri tri0 tri1 triand trior trireg type
+    typedef union unique unsigned use var virtual void wait wand weak0 weak1 while wire
+    wor xnor xor
+    """.split()
+)
+
+
+def is_ident(name: str) -> bool:
+    return bool(IDENT_RE.match(name)) and name not in SV_KEYWORDS
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+# ---------------------------------------------------------------------------
+# Connection file
+# ---------------------------------------------------------------------------
+
+ParamValue = int | str
+
+
+class TopPort(_Model):
+    dir: Literal["input", "output"]
+    # SV type of the port. None: taken from the pins it is wired to.
+    type: str | None = None
+    # Output ports only: what drives the port.
+    from_: str | None = Field(default=None, alias="from")
+
+
+class InstanceNodeBase(_Model):
+    """A node that is an instance of a hand-written SV module."""
+
+    module: str
+    params: dict[str, ParamValue] = Field(default_factory=dict[str, ParamValue])
+    # input port -> source
+    connect: dict[str, str] = Field(default_factory=dict[str, str])
+    # output ports that are intentionally left unconnected
+    unused: list[str] = Field(default_factory=list[str])
+
+    @field_validator("params")
+    @classmethod
+    def _canon_params(cls, v: dict[str, ParamValue]) -> dict[str, ParamValue]:
+        return {k: canon_param_value(x) for k, x in v.items()}
+
+
+class BlockNode(InstanceNodeBase):
+    """A library block (stream processing etc.)."""
+
+    kind: Literal["block"]
+
+
+class LogicNode(InstanceNodeBase):
+    """A tiny SV module standing in for simple logic (AND, MUX, FF ...)."""
+
+    kind: Literal["logic"]
+
+
+Node = Annotated[BlockNode | LogicNode, Field(discriminator="kind")]
+InstanceNode = BlockNode | LogicNode
+NODE_KINDS: tuple[str, ...] = ("block", "logic")
+
+
+class Design(_Model):
+    top: str
+    # File list of the lower-level modules (relative to the YAML file).
+    filelist: str
+    # Module name globs offered as logic nodes in the generated shape library.
+    logic_modules: list[str] = Field(default_factory=list[str])
+    parameters: dict[str, int] = Field(default_factory=dict[str, int])
+    ports: dict[str, TopPort] = Field(default_factory=dict[str, TopPort])
+    nodes: dict[str, Node] = Field(default_factory=dict[str, Node])
+
+
+def canon_param_value(v: ParamValue) -> ParamValue:
+    """draw.io stores every attribute as text: make "16" and 16 the same value."""
+    if isinstance(v, str) and re.fullmatch(r"-?\d+", v.strip()):
+        return int(v.strip())
+    return v
+
+
+PARAM_VALUE_RE = re.compile(
+    rf"""(?x)
+    {IDENT}(::{IDENT})?            # top parameter, or pkg::CONST
+    | -?\d+                         # integer
+    | \d*'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+   # based literal
+    | "[^"\\]*"                     # string
+    """
+)
+
+
+# ---------------------------------------------------------------------------
+# Sources ("from" side of a wire)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PortRef:
+    """A top-level input port."""
+
+    port: str
+
+
+@dataclass(frozen=True)
+class PinRef:
+    """An instance output pin."""
+
+    inst: str
+    port: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.inst}.{self.port}"
+
+
+@dataclass(frozen=True)
+class Const:
+    text: str
+    # None: width-agnostic ('0, '1) or unknown (enum value).
+    width: int | None
+
+
+@dataclass(frozen=True)
+class Source:
+    ref: PortRef | PinRef | Const
+    invert: bool = False
+
+    def __str__(self) -> str:
+        r = self.ref
+        if isinstance(r, Const):
+            body = r.text
+        elif isinstance(r, PinRef):
+            body = r.key
+        else:
+            body = r.port
+        return ("~" if self.invert else "") + body
+
+
+_SIZED_RE = re.compile(r"(\d+)'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+\Z")
+_FILL_RE = re.compile(r"'[01xXzZ]\Z")
+_ENUM_RE = re.compile(rf"{IDENT}::{IDENT}\Z")
+_REF_RE = re.compile(rf"(~?)({IDENT})(?:\.({IDENT}))?\Z")
+
+
+def parse_const(text: str) -> Const | None:
+    t = text.strip()
+    if m := _SIZED_RE.match(t):
+        return Const(t, int(m.group(1)))
+    if _FILL_RE.match(t) or _ENUM_RE.match(t):
+        return Const(t, None)
+    return None
+
+
+def parse_source(text: str) -> Source:
+    """Parse a source string. Raises ValueError with a readable message."""
+    t = str(text).strip()
+    if (c := parse_const(t)) is not None:
+        return Source(c)
+    if t.startswith("~") and parse_const(t[1:]) is not None:
+        raise ValueError(f"'{t}': write the inverted constant directly instead of '~'")
+    if re.fullmatch(r"\d*'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+|-?\d+", t):
+        raise ValueError(f"'{t}': constants must be sized (e.g. 8'hFF), or '0 / '1")
+    m = _REF_RE.match(t)
+    if not m:
+        raise ValueError(
+            f"'{t}': expected <port>, <instance>.<port>, ~<source> or a sized constant"
+        )
+    inv = m.group(1) == "~"
+    if m.group(3) is None:
+        return Source(PortRef(m.group(2)), inv)
+    return Source(PinRef(m.group(2), m.group(3)), inv)
+
+
+def sink_of(inst: str | None, port: str) -> str:
+    """Wire id: the sink. "<inst>.<port>" for instance inputs, "<port>" for top outputs."""
+    return f"{inst}.{port}" if inst else port
+
+
+# ---------------------------------------------------------------------------
+# Layout file
+# ---------------------------------------------------------------------------
+
+Num = int | float
+
+
+class XY(_Model):
+    x: Num
+    y: Num
+
+
+class WireLayout(_Model):
+    # Bend points of the wire, absolute coordinates.
+    points: list[tuple[Num, Num]] = Field(default_factory=list[tuple[Num, Num]])
+
+
+class LayoutRules(_Model):
+    """How export draws and places things. Also editable on the draw.io title box."""
+
+    # Top-level inputs drawn as a small label next to each pin instead of a wire
+    # (glob patterns, e.g. [clk, rst_n]).
+    net_labels: list[str] = Field(default_factory=list[str])
+    # Order of ports in the side columns: "pin" (height of the pin they connect
+    # to; fewer crossings) or "yaml" (order in the connection file).
+    port_order: Literal["pin", "yaml"] = "pin"
+    column_gap: int = Field(default=200, ge=40)
+    row_gap: int = Field(default=80, ge=20)
+    # Router costs, in pixels of wire length.
+    bend_cost: int = Field(default=40, ge=0)
+    cross_cost: int = Field(default=120, ge=0)
+    # Signal colours: name pattern (glob) -> colour ("#e07000", "#e70", "orange").
+    # A pattern matches a top-level port, or the driving pin "<inst>.<port>";
+    # the first matching pattern wins. Coloured: wires, net labels, ports.
+    colors: dict[str, str] = Field(default_factory=dict[str, str])
+
+    @field_validator("colors")
+    @classmethod
+    def _check_colors(cls, v: dict[str, str]) -> dict[str, str]:
+        for pat, color in v.items():
+            if not COLOR_RE.fullmatch(str(color)):
+                raise ValueError(f"{pat}: '{color}' is not a colour (#rrggbb, #rgb or a name; "
+                                 "quote it in YAML: '#e07000')")
+        return v
+
+
+COLOR_RE = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|[a-zA-Z]+")
+
+RULE_FIELDS: tuple[str, ...] = tuple(LayoutRules.model_fields)
+
+
+class Layout(_Model):
+    rules: LayoutRules = Field(default_factory=LayoutRules)
+    title: XY | None = None
+    nodes: dict[str, XY] = Field(default_factory=dict[str, XY])
+    ports: dict[str, XY] = Field(default_factory=dict[str, XY])
+    # Constant shapes, keyed by the sink they drive.
+    consts: dict[str, XY] = Field(default_factory=dict[str, XY])
+    # Net labels (a top-level input drawn next to a pin), keyed by the sink.
+    labels: dict[str, XY] = Field(default_factory=dict[str, XY])
+    # Keyed by sink.
+    wires: dict[str, WireLayout] = Field(default_factory=dict[str, WireLayout])
+    # Shapes that are not part of the circuit (text, frames ...): raw draw.io XML.
+    decorations: list[str] = Field(default_factory=list[str])
+    # Additional draw.io pages, kept verbatim.
+    pages: list[str] = Field(default_factory=list[str])
+
+
+def num(v: float) -> Num:
+    """Coordinates: keep integers as integers so files stay tidy and stable."""
+    r = round(float(v), 2)
+    return int(r) if r == int(r) else r
+
+
+# ---------------------------------------------------------------------------
+# Plain data (for YAML output). Field order is chosen for readability.
+# ---------------------------------------------------------------------------
+
+
+def design_to_data(d: Design) -> dict[str, object]:
+    out: dict[str, object] = {"top": d.top, "filelist": d.filelist}
+    if d.logic_modules:
+        out["logic_modules"] = list(d.logic_modules)
+    if d.parameters:
+        out["parameters"] = dict(d.parameters)
+    ports: dict[str, object] = {}
+    for name, p in d.ports.items():
+        e: dict[str, object] = {"dir": p.dir}
+        if p.type is not None:
+            e["type"] = p.type
+        if p.from_ is not None:
+            e["from"] = p.from_
+        ports[name] = e
+    out["ports"] = ports
+    nodes: dict[str, object] = {}
+    for name, n in d.nodes.items():
+        e = {"kind": n.kind, "module": n.module}
+        if n.params:
+            e["params"] = dict(n.params)
+        if n.connect:
+            e["connect"] = dict(n.connect)
+        if n.unused:
+            e["unused"] = list(n.unused)
+        nodes[name] = e
+    out["nodes"] = nodes
+    return out
+
+
+def layout_to_data(lay: Layout) -> dict[str, object]:
+    out: dict[str, object] = {"rules": lay.rules.model_dump()}
+    if lay.title is not None:
+        out["title"] = {"x": num(lay.title.x), "y": num(lay.title.y)}
+    for key, table in (("nodes", lay.nodes), ("ports", lay.ports), ("consts", lay.consts),
+                       ("labels", lay.labels)):
+        if table:
+            out[key] = {k: {"x": num(v.x), "y": num(v.y)} for k, v in table.items()}
+    wires = {
+        k: {"points": [[num(x), num(y)] for x, y in w.points]}
+        for k, w in lay.wires.items()
+        if w.points
+    }
+    if wires:
+        out["wires"] = wires
+    if lay.decorations:
+        out["decorations"] = list(lay.decorations)
+    if lay.pages:
+        out["pages"] = list(lay.pages)
+    return out

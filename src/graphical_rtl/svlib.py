@@ -1,0 +1,391 @@
+"""Reading the hand-written SV modules with pyslang.
+
+Everything the tool knows about lower-level modules (port names, directions,
+types with parameters applied) comes from elaborating them with slang, so the
+type names are the original ones (e.g. ``vid_pkg::stats_t``).
+"""
+
+from __future__ import annotations
+
+import re
+import shlex
+from dataclasses import dataclass, field
+from pathlib import Path
+from collections.abc import Iterable
+from typing import Any, Literal, cast
+
+import pyslang
+from pyslang import ast, parsing, syntax
+
+Direction = Literal["input", "output", "inout"]
+
+_DIRS: dict[ast.ArgumentDirection, Direction] = {
+    ast.ArgumentDirection.In: "input",
+    ast.ArgumentDirection.Out: "output",
+    ast.ArgumentDirection.InOut: "inout",
+}
+
+
+class SvError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class PortInfo:
+    name: str
+    direction: Direction
+    # Packed type as written in a declaration, e.g. "logic [23:0]", "vid_pkg::stats_t".
+    type: str
+    # Bits (bitstream width for unpacked arrays).
+    width: int
+    # Unpacked dimensions, e.g. "[0:3]" ("" for none).
+    unpacked: str = ""
+    is_enum: bool = False
+
+    @property
+    def full_type(self) -> str:
+        return f"{self.type} {self.unpacked}" if self.unpacked else self.type
+
+    def decl(self, name: str) -> str:
+        return f"{self.type} {name}{' ' + self.unpacked if self.unpacked else ''}"
+
+
+@dataclass(frozen=True)
+class ParamInfo:
+    name: str
+    is_type: bool
+    default: str
+
+
+@dataclass
+class ModuleInfo:
+    name: str
+    params: list[ParamInfo]
+    ports: list[PortInfo]
+
+    def port(self, name: str) -> PortInfo | None:
+        return next((p for p in self.ports if p.name == name), None)
+
+    def param(self, name: str) -> ParamInfo | None:
+        return next((p for p in self.params if p.name == name), None)
+
+    @property
+    def inputs(self) -> list[PortInfo]:
+        return [p for p in self.ports if p.direction == "input"]
+
+    @property
+    def outputs(self) -> list[PortInfo]:
+        return [p for p in self.ports if p.direction == "output"]
+
+
+@dataclass
+class Filelist:
+    files: list[Path] = field(default_factory=list[Path])
+    incdirs: list[Path] = field(default_factory=list[Path])
+    defines: list[str] = field(default_factory=list[str])
+
+    @classmethod
+    def read(cls, path: Path) -> Filelist:
+        """Read a simulator-style file list. Relative paths are relative to the list."""
+        fl = cls()
+        fl._read(path, set())
+        return fl
+
+    def _read(self, path: Path, seen: set[Path]) -> None:
+        path = path.resolve()
+        if path in seen:
+            raise SvError(f"{path}: file list includes itself")
+        seen.add(path)
+        if not path.is_file():
+            raise SvError(f"file list not found: {path}")
+        base = path.parent
+        text = re.sub(r"//.*|#.*", "", path.read_text())
+        toks = shlex.split(text)
+        i = 0
+        while i < len(toks):
+            tok = toks[i]
+            if tok.startswith("+incdir+"):
+                self.incdirs += [base / d for d in tok[len("+incdir+") :].split("+") if d]
+            elif tok.startswith("+define+"):
+                self.defines += [d for d in tok[len("+define+") :].split("+") if d]
+            elif tok in ("-f", "-F") and i + 1 < len(toks):
+                i += 1
+                self._read(base / toks[i], seen)
+            elif tok.startswith("-"):
+                raise SvError(f"{path}: unsupported option '{tok}'")
+            else:
+                self.files.append(base / tok)
+            i += 1
+
+
+def _type_info(t: ast.Type) -> tuple[str, str, bool]:
+    """(packed type text, unpacked dims, is_enum) for a port type, usable in the top."""
+    while t.isAlias:
+        name = str(t)
+        if "::" in name:  # package type: keep the original name
+            return name, "", t.canonicalType.isEnum
+        # type parameter (m.T) or a module/$unit-local typedef: use what it stands for
+        assert isinstance(t, ast.TypeAliasType)
+        t = t.targetType.type
+    if t.isEnum or t.isStruct or t.isPackedUnion or t.isUnpackedUnion:
+        raise SvError(f"anonymous {t.kind.name} type '{t}' cannot be declared in the top")
+    text = str(t)
+    packed, _, unpacked = text.partition("$")
+    packed = re.sub(r"(?<=\S)\[", " [", packed, count=1)
+    return packed, unpacked.replace("$", ""), False
+
+
+def _port_info(p: ast.PortSymbol) -> PortInfo:
+    t = p.type
+    tname, unpacked, is_enum = _type_info(t)
+    width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
+    return PortInfo(p.name, _DIRS.get(p.direction, "inout"), tname, width, unpacked, is_enum)
+
+
+@dataclass
+class InstSpec:
+    module: str
+    # Parameter overrides as SV text.
+    params: dict[str, str] = field(default_factory=dict[str, str])
+
+
+@dataclass
+class Elaboration:
+    # Ports of each instance, in declaration order.
+    ports: dict[str, list[PortInfo]] = field(default_factory=dict[str, list[PortInfo]])
+    # Explicit types (key -> info), e.g. top-level port types.
+    types: dict[str, PortInfo] = field(default_factory=dict[str, PortInfo])
+    # (key or None, message)
+    errors: list[tuple[str | None, str]] = field(default_factory=list[tuple[str | None, str]])
+
+
+PROBE = "__grtl_probe"
+
+
+# -- typed views of pyslang collections (its stubs use an unresolved `span[T]`) --
+
+
+def top_instances(comp: ast.Compilation) -> list[ast.InstanceSymbol]:
+    root: Any = comp.getRoot()
+    return list(cast(Iterable[ast.InstanceSymbol], root.topInstances))
+
+
+def members(inst: ast.InstanceSymbol) -> list[ast.Symbol]:
+    body: Any = inst.body
+    return list(cast(Iterable[ast.Symbol], body))
+
+
+def port_list(inst: ast.InstanceSymbol) -> list[ast.Symbol]:
+    body: Any = inst.body
+    return list(cast(Iterable[ast.Symbol], body.portList))
+
+
+def parameters(inst: ast.InstanceSymbol) -> list[ast.Symbol]:
+    body: Any = inst.body
+    return list(cast(Iterable[ast.Symbol], body.parameters))
+
+
+def port_connections(inst: ast.InstanceSymbol) -> list[ast.PortConnection]:
+    i: Any = inst
+    return list(cast(Iterable[ast.PortConnection], i.portConnections))
+
+
+class SvLibrary:
+    def __init__(self, filelist: Filelist):
+        self.filelist = filelist
+        self.sm = pyslang.SourceManager()
+        pp = parsing.PreprocessorOptions()
+        pp.additionalIncludePaths = [str(d) for d in filelist.incdirs]
+        pp.predefines = list(filelist.defines)
+        self._bag = pyslang.Bag([pp])
+        self.trees: list[syntax.SyntaxTree] = []
+        for f in filelist.files:
+            if not f.is_file():
+                raise SvError(f"source file not found: {f}")
+            self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
+        self._modules: dict[str, ModuleInfo] | None = None
+        self._module_errors: dict[str, str] = {}
+
+    @classmethod
+    def from_filelist(cls, path: Path) -> SvLibrary:
+        return cls(Filelist.read(path))
+
+    # -- compilation helpers -------------------------------------------------
+
+    def _compile(self, text: str, name: str) -> ast.Compilation:
+        comp = ast.Compilation()
+        for t in self.trees:
+            comp.addSyntaxTree(t)
+        if text:
+            comp.addSyntaxTree(syntax.SyntaxTree.fromText(text, self.sm, name, "", self._bag))
+        return comp
+
+    def _diags(
+        self, comp: ast.Compilation, only_file: str | None = None
+    ) -> list[tuple[str, int, bool, str]]:
+        """(file, line, is_error, message)."""
+        eng = pyslang.DiagnosticEngine(self.sm)
+        out: list[tuple[str, int, bool, str]] = []
+        for d in comp.getAllDiagnostics():
+            fname = self.sm.getFileName(d.location)
+            if only_file is not None and fname != only_file:
+                continue
+            line = self.sm.getLineNumber(d.location)
+            out.append((fname, line, d.isError(), eng.formatMessage(d)))
+        return out
+
+    @staticmethod
+    def _probe_instances(comp: ast.Compilation) -> dict[str, ast.InstanceSymbol]:
+        out: dict[str, ast.InstanceSymbol] = {}
+        for top in top_instances(comp):
+            if top.name != PROBE:
+                continue
+            for m in members(top):
+                if isinstance(m, ast.InstanceSymbol):
+                    out[m.name] = m
+        return out
+
+    def library_errors(self) -> list[str]:
+        comp = self._compile("", "")
+        return [f"{f}:{ln}: {msg}" for f, ln, err, msg in self._diags(comp) if err]
+
+    # -- module database -----------------------------------------------------
+
+    @property
+    def modules(self) -> dict[str, ModuleInfo]:
+        """All modules in the library, elaborated with default parameter values."""
+        if self._modules is None:
+            comp = self._compile("", "")
+            names = sorted(
+                d.name
+                for d in comp.getDefinitions()
+                if isinstance(d, ast.DefinitionSymbol)
+                and d.definitionKind == ast.DefinitionKind.Module
+            )
+            lines = [f"module {PROBE};"]
+            line_of: dict[int, str] = {}
+            for i, n in enumerate(names):
+                lines.append(f"  {n} u{i} ();")
+                line_of[len(lines)] = n
+            lines.append("endmodule")
+            comp = self._compile("\n".join(lines) + "\n", "<grtl-modules>")
+            for _f, ln, err, msg in self._diags(comp, "<grtl-modules>"):
+                if err and ln in line_of:
+                    self._module_errors.setdefault(line_of[ln], msg)
+            insts = self._probe_instances(comp)
+            mods: dict[str, ModuleInfo] = {}
+            for i, n in enumerate(names):
+                inst = insts.get(f"u{i}")
+                if inst is None or n in self._module_errors:
+                    continue
+                try:
+                    mods[n] = ModuleInfo(n, _params(inst), [_port_info(p) for p in _ports(inst)])
+                except SvError as e:
+                    self._module_errors[n] = str(e)
+            self._modules = mods
+        return self._modules
+
+    def module_error(self, name: str) -> str | None:
+        _ = self.modules
+        return self._module_errors.get(name)
+
+    # -- elaboration of a design's instances ---------------------------------
+
+    def elaborate(
+        self,
+        top_params: dict[str, int],
+        instances: dict[str, InstSpec],
+        types: dict[str, str] | None = None,
+    ) -> Elaboration:
+        """Elaborate instances with their parameters; also measure explicit types."""
+        lines = [f"module {PROBE};"]
+        line_of: dict[int, str] = {}
+        for name, val in top_params.items():
+            lines.append(f"  localparam int {name} = {val};")
+            line_of[len(lines)] = f"param:{name}"
+        for name, spec in instances.items():
+            ov = ", ".join(f".{k}({v})" for k, v in spec.params.items())
+            lines.append(f"  {spec.module} {'#(' + ov + ') ' if ov else ''}{name} ();")
+            line_of[len(lines)] = f"node:{name}"
+        type_vars: dict[str, str] = {}
+        for i, (key, text) in enumerate((types or {}).items()):
+            var = f"__grtl_t{i}"
+            type_vars[key] = var
+            lines.append(f"  {text} {var};")
+            line_of[len(lines)] = key
+        lines.append("endmodule")
+        name = "<grtl-probe>"
+        comp = self._compile("\n".join(lines) + "\n", name)
+        res = Elaboration()
+        for f, ln, err, msg in self._diags(comp):
+            if not err:
+                continue
+            if f == name:
+                res.errors.append((line_of.get(ln), msg))
+            else:
+                res.errors.append((None, f"{f}:{ln}: {msg}"))
+        insts = self._probe_instances(comp)
+        for name in instances:
+            inst = insts.get(name)
+            if inst is None:
+                continue
+            try:
+                res.ports[name] = [_port_info(p) for p in _ports(inst)]
+            except SvError as e:
+                res.errors.append((f"node:{name}", str(e)))
+        if type_vars:
+            for top in top_instances(comp):
+                if top.name != PROBE:
+                    continue
+                vars_ = {m.name: m for m in members(top) if isinstance(m, ast.VariableSymbol)}
+                for key, var in type_vars.items():
+                    v = vars_.get(var)
+                    if v is None:
+                        continue
+                    t = v.type
+                    if t.isError:
+                        continue
+                    try:
+                        tname, unpacked, is_enum = _type_info(t)
+                    except SvError as e:
+                        res.errors.append((key, str(e)))
+                        continue
+                    width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
+                    res.types[key] = PortInfo(var, "inout", tname, width, unpacked, is_enum)
+        return res
+
+    # -- checking generated code ---------------------------------------------
+
+    def check_top(self, sv_text: str, filename: str, top: str) -> list[str]:
+        """Compile the generated top with the library. Any diagnostic in it is a problem."""
+        comp = self._compile(sv_text, filename)
+        out: list[str] = []
+        for f, ln, err, msg in self._diags(comp):
+            if f == filename:
+                out.append(f"{f}:{ln}: {'error' if err else 'warning'}: {msg}")
+            elif err:
+                out.append(f"{f}:{ln}: error: {msg}")
+        if not any(t.name == top for t in top_instances(comp)):
+            out.append(f"{filename}: module '{top}' is not a top-level module")
+        return out
+
+
+def _ports(inst: ast.InstanceSymbol) -> list[ast.PortSymbol]:
+    out: list[ast.PortSymbol] = []
+    for p in port_list(inst):
+        if not isinstance(p, ast.PortSymbol):
+            raise SvError(f"{inst.definition.name}: port '{p.name}' is not a plain port")
+        out.append(p)
+    return out
+
+
+def _params(inst: ast.InstanceSymbol) -> list[ParamInfo]:
+    out: list[ParamInfo] = []
+    for p in parameters(inst):
+        if isinstance(p, ast.ParameterSymbol):
+            if not p.isLocalParam:
+                out.append(ParamInfo(p.name, False, str(p.value)))
+        elif isinstance(p, ast.TypeParameterSymbol):
+            if not p.isLocalParam:
+                out.append(ParamInfo(p.name, True, str(p.targetType.type)))
+    return out

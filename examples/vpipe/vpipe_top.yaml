@@ -1,0 +1,113 @@
+# vpipe_top: connections (source of truth). Edit this file or vpipe_top.drawio,
+# then `make generate`. Port types are taken from the pins they connect to.
+top: vpipe_top
+filelist: vpipe.f
+logic_modules: [lg_*]
+parameters:
+  H_ACTIVE: 16
+  V_ACTIVE: 8
+ports:
+  clk: {dir: input}
+  rst_n: {dir: input}
+  # config
+  cfg_tpg_en: {dir: input}
+  cfg_use_tpg: {dir: input}
+  cfg_pattern: {dir: input}
+  cfg_offset: {dir: input}
+  # external video in
+  s_axis_tdata: {dir: input}
+  s_axis_tvalid: {dir: input}
+  s_axis_tready: {dir: output, from: u_mux.s0_axis_tready}
+  s_axis_tuser: {dir: input}
+  s_axis_tlast: {dir: input}
+  # video out
+  m_axis_tdata: {dir: output, from: u_stats.m_axis_tdata}
+  m_axis_tvalid: {dir: output, from: u_stats.m_axis_tvalid}
+  m_axis_tready: {dir: input}
+  m_axis_tuser: {dir: output, from: u_stats.m_axis_tuser}
+  m_axis_tlast: {dir: output, from: u_stats.m_axis_tlast}
+  # status
+  stats: {dir: output, from: u_stats.stats}
+nodes:
+  # --- source select (logic nodes) ---
+  u_sel_and:
+    kind: logic
+    module: lg_and2
+    params: {W: 1}
+    connect:
+      a: cfg_use_tpg
+      b: cfg_tpg_en
+  u_sel_reg:
+    kind: logic
+    module: lg_reg
+    params: {W: 1}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      d: u_sel_and.y
+  # --- pattern generator ---
+  u_tpg:
+    kind: block
+    module: tpg
+    params: {H_ACTIVE: H_ACTIVE, V_ACTIVE: V_ACTIVE}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      enable: cfg_tpg_en
+      pattern_sel: cfg_pattern
+      m_axis_tready: u_mux.s1_axis_tready
+  # --- input select ---
+  u_mux:
+    kind: block
+    module: axis_mux2
+    params: {DW: 24}
+    connect:
+      sel: u_sel_reg.q
+      s0_axis_tdata: s_axis_tdata
+      s0_axis_tvalid: s_axis_tvalid
+      s0_axis_tuser: s_axis_tuser
+      s0_axis_tlast: s_axis_tlast
+      s1_axis_tdata: u_tpg.m_axis_tdata
+      s1_axis_tvalid: u_tpg.m_axis_tvalid
+      s1_axis_tuser: u_tpg.m_axis_tuser
+      s1_axis_tlast: u_tpg.m_axis_tlast
+      m_axis_tready: u_bright.s_axis_tready
+  # --- processing ---
+  u_bright:
+    kind: block
+    module: bright_adj
+    connect:
+      clk: clk
+      rst_n: rst_n
+      offset: cfg_offset
+      s_axis_tdata: u_mux.m_axis_tdata
+      s_axis_tvalid: u_mux.m_axis_tvalid
+      s_axis_tuser: u_mux.m_axis_tuser
+      s_axis_tlast: u_mux.m_axis_tlast
+      m_axis_tready: u_oreg.s_axis_tready
+  # --- output register ---
+  u_oreg:
+    kind: block
+    module: axis_reg
+    params: {DW: 24}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      s_axis_tdata: u_bright.m_axis_tdata
+      s_axis_tvalid: u_bright.m_axis_tvalid
+      s_axis_tuser: u_bright.m_axis_tuser
+      s_axis_tlast: u_bright.m_axis_tlast
+      m_axis_tready: u_stats.s_axis_tready
+  # --- in-line monitor (pass-through) ---
+  u_stats:
+    kind: block
+    module: axis_stats
+    params: {DW: 24, V_ACTIVE: V_ACTIVE}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      s_axis_tdata: u_oreg.m_axis_tdata
+      s_axis_tvalid: u_oreg.m_axis_tvalid
+      s_axis_tuser: u_oreg.m_axis_tuser
+      s_axis_tlast: u_oreg.m_axis_tlast
+      m_axis_tready: m_axis_tready
