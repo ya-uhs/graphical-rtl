@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +26,7 @@ from .export import auto_layout, export_drawio
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
 from .library import build_library, same_library
+from .refresh import filelist_of, refresh
 from .schema import Design, Layout, design_to_data, layout_to_data
 from .svlib import Filelist, SvError, SvLibrary
 from .yamlio import YamlError, load, load_design, load_design_text, load_layout, rename_keys, write
@@ -234,6 +236,30 @@ def _what_differs(p: Paths, imp: Imported, diffs: list[str]) -> str:
     return "\n".join(lines + [f"  {d}" for d in diffs if d not in known])
 
 
+def refresh_diagram(p: Paths, log: Log) -> None:
+    """Follow the lower modules: give the blocks of the diagram the pins they have now."""
+    if not p.drawio.exists():
+        return
+    old = p.drawio.read_text()
+    try:
+        filelist = filelist_of(old)
+        if filelist is None:
+            return
+        text, notes = refresh(old, SvLibrary.from_filelist(p.base / filelist))
+    except (ET.ParseError, ValueError, SvError):
+        return  # reported when the diagram or the modules are used
+    if not notes:
+        return
+    in_step = _load_state(p).get("drawio") == _sha(p.drawio)
+    p.drawio.write_text(text)
+    for n in notes:
+        log(f"update: {p.drawio.name}: {n}")
+    if in_step:  # nobody edited the diagram: it still has nothing new for the YAML
+        state = cast(dict[str, object], json.loads(p.state.read_text()))
+        state["drawio"] = _sha(p.drawio)
+        p.state.write_text(json.dumps(state, indent=2) + "\n")
+
+
 def check_not_stale(p: Paths, state: dict[str, str | None], imp: Imported) -> None:
     """Refuse a diagram saved from a copy older than the last export.
 
@@ -267,6 +293,7 @@ def check_not_stale(p: Paths, state: dict[str, str | None], imp: Imported) -> No
 
 def sync(p: Paths, log: Log) -> str:
     """Bring both sides in step. Returns what was done."""
+    refresh_diagram(p, log)
     state = _load_state(p)
     cur = _hashes(p)
     if cur["yaml"] is None and cur["drawio"] is None:
@@ -302,14 +329,31 @@ def sync(p: Paths, log: Log) -> str:
             do_export(p, log)
             action = "export"
         else:
-            action = "none"
+            action = "import" if _modules_moved_on(p, log) else "none"
     _save_state(p)
     return action
+
+
+def _modules_moved_on(p: Paths, log: Log) -> bool:
+    """Neither side was edited. If the YAML does not fit the modules any more but the
+    refreshed diagram does (e.g. an unused output is gone), take it from there."""
+    try:
+        resolve_yaml(p)
+        return False
+    except ERRORS:
+        pass
+    try:
+        imp = read_drawio(p)
+    except ERRORS:
+        return False  # needs a person: the YAML's own errors say what to do
+    do_import(p, log, imp)
+    return True
 
 
 def prepare_open(p: Paths, log: Log) -> None:
     """Before the diagram is opened: bring it up to date with the YAML. Never the other
     way round (that is `generate`), and never over edits that are not converted yet."""
+    refresh_diagram(p, log)
     state, cur = _load_state(p), _hashes(p)
     yaml_changed = (cur["yaml"], cur["layout"]) != (state.get("yaml"), state.get("layout"))
     if cur["drawio"] is None or (yaml_changed and cur["drawio"] == state.get("drawio")):
@@ -486,6 +530,8 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
 
 def force(path: Path, direction: str, log: Log, relayout: bool = False) -> None:
     p = Paths.for_design(path)
+    if direction == "import":
+        refresh_diagram(p, log)
     state, cur = _load_state(p), _hashes(p)
     files = {"yaml": p.yaml, "layout": p.layout} if direction == "import" else {"drawio": p.drawio}
     # Edits that the other side does not have yet are about to be lost.

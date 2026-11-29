@@ -7,7 +7,9 @@ draw.io importer can point at the offending shapes.
 
 from __future__ import annotations
 
+import difflib
 import fnmatch
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .schema import (
@@ -114,6 +116,17 @@ def logic_module(design: Design, module: str) -> bool:
     return any(fnmatch.fnmatchcase(module, pat) for pat in design.logic_modules)
 
 
+def did_you_mean(name: str, options: Iterable[str], what: str = "") -> str:
+    """" (did you mean x?)" for an unknown name, else a list of what there is."""
+    names = sorted(options)
+    close = difflib.get_close_matches(name, names, 2, 0.5)
+    if close:
+        return f" (did you mean {' or '.join(close)}?)"
+    if not what or not names:
+        return ""
+    return f" ({what}: {', '.join(names[:12])}{', ...' if len(names) > 12 else ''})"
+
+
 def resolve(design: Design, lib: SvLibrary) -> Resolved:
     """Validate the design. Raises DesignError with every problem found."""
     issues: list[Issue] = []
@@ -147,7 +160,8 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             why = lib.module_error(node.module)
             err(
                 f"{iname}: module '{node.module}' "
-                + (f"cannot be elaborated: {why}" if why else "is not in the file list"),
+                + (f"cannot be elaborated: {why}" if why else "is not in the file list"
+                   + did_you_mean(node.module, mods, "modules")),
                 f"node:{iname}",
             )
             continue
@@ -155,7 +169,8 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         for pname, pval in node.params.items():
             pi = m.param(pname)
             if pi is None:
-                err(f"{iname}: module '{m.name}' has no parameter '{pname}'", f"node:{iname}")
+                err(f"{iname}: module '{m.name}' has no parameter '{pname}'"
+                    + did_you_mean(pname, [x.name for x in m.params]), f"node:{iname}")
                 continue
             text = param_sv(pval)
             if not pi.is_type and not PARAM_VALUE_RE.fullmatch(text):
@@ -210,7 +225,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         if isinstance(r, PortRef):
             p = design.ports.get(r.port)
             if p is None:
-                err(f"{sink}: no top-level port '{r.port}'", *refs)
+                err(f"{sink}: no top-level port '{r.port}'" + did_you_mean(r.port, design.ports), *refs)
                 return
             if p.dir != "input":
                 err(f"{sink}: '{r.port}' is an output port and cannot drive", *refs)
@@ -218,12 +233,13 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         elif isinstance(r, PinRef):
             n = design.nodes.get(r.inst)
             if n is None:
-                err(f"{sink}: no instance '{r.inst}'", *refs)
+                err(f"{sink}: no instance '{r.inst}'" + did_you_mean(r.inst, design.nodes), *refs)
                 return
             if r.inst in pins:
                 pi = pins[r.inst].get(r.port)
                 if pi is None:
-                    err(f"{sink}: '{n.module}' has no port '{r.port}'", *refs)
+                    err(f"{sink}: '{n.module}' has no port '{r.port}'"
+                        + did_you_mean(r.port, pins[r.inst]), *refs)
                     return
                 if pi.direction != "output":
                     err(f"{sink}: '{r.key}' is an {pi.direction} and cannot drive", *refs)
@@ -251,7 +267,8 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             sink = sink_of(iname, pname)
             pi = pins[iname].get(pname)
             if pi is None:
-                err(f"{sink}: '{node.module}' has no port '{pname}'", f"wire:{sink}", f"node:{iname}")
+                err(f"{sink}: '{node.module}' has no port '{pname}'"
+                    + did_you_mean(pname, pins[iname]), f"wire:{sink}", f"node:{iname}")
                 continue
             if pi.direction != "input":
                 err(f"{sink}: '{pname}' is an {pi.direction}; only inputs are listed in connect",

@@ -86,7 +86,7 @@ class _End:
         )
 
 
-SEMANTIC = ("design", "pin", "port", "const", "label") + NODE_KINDS
+SEMANTIC = ("design", "pin", "stale", "port", "const", "label") + NODE_KINDS
 
 
 def _describe(c: Cell | None) -> str:
@@ -238,6 +238,12 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         ends[c.id] = _End("pin", key, pi.direction, c.id)
 
     for c in cells:
+        if c.grtl == "stale":  # a port the module lost (see refresh.py)
+            inst = inst_of_cell.get(c.parent or "")
+            name = f"{inst}.{c.attrs.get('port', '').strip()}"
+            ends[c.id] = _End("stale" if inst else "other", name, cell=c.id)
+
+    for c in cells:
         if c.id in inst_of_cell:
             ends[c.id] = _End("block", inst_of_cell[c.id], cell=c.id)
 
@@ -325,6 +331,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                 problems = True
             elif end.kind == "block":
                 bad(f"wire is attached to the body of '{end.name}', not to a pin", e.id, end.cell)
+                problems = True
+            elif end.kind == "stale":
+                bad(f"{end.name}: the module has no such port any more: delete the wire, or move it "
+                    "to another pin", e.id, end.cell)
                 problems = True
             elif end.direction == "inout":
                 bad(f"{end.name}: inout ports are not supported", e.id)

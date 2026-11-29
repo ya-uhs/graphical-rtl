@@ -116,6 +116,8 @@ STYLE = {
     "pin_out": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;"
     "spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;" + _LOCK,
+    # A port that the module does not have any more, with a wire still on it.
+    "pin_stale": "fillColor=#f8cecc;strokeColor=#b85450;fontColor=#b85450;dashed=1;",
     "pin_unused": "fillColor=#cccccc;fontColor=#999999;",
     "port_in": "shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;"
     "fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];" + _FIXED,
