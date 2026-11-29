@@ -112,15 +112,21 @@ sv:
 
 ## draw.io での編集
 
-図の左の**部品置き場**から、部品を **Cmd（Ctrl）+ ドラッグ**でコピーして置き、線でつなぐ。
+部品は左パネルの `graphical-rtl`（[README](../README.md#左パネルへの登録)）と、図の左の部品置き場から置き、線でつなぐ。
+draw.io 標準の Logic Gates は絵だけなので使わない（線をつなぐと、代わりに使う部品を知らせる）。
+
+- **部品の名前**：置いたばかりの `u_and?` は、`grtl generate` のときに空いている名前（`u_and`、`u_and2` …）に決まる。図にも書き戻すので、
+  draw.io の「ファイルが変更されました」の帯をクリックする
+
+### 部品置き場
+
+ファイルリストのモジュールが、図の左に並ぶ。**Cmd（Ctrl）+ ドラッグ**でコピーして置く。
 
 - 置き場の中身は回路に含まれない。`grtl open` / `generate` のたびに、足りない部品や増えたモジュールが反映される。動かした位置は保たれる
   （図を作り直しても同じ）。コピーせずに引き出した部品は回路の一部になり、置き場には新しいものが補充される
-- 置き場は `parts` レイヤーにある。画像にするときは draw.io のレイヤー（Cmd/Ctrl+Shift+L）で隠せる。
-  要らなければ `<top>.layout.yaml` の `rules:` に `parts: false`
-- **部品の名前**：置いたばかりの `u_and?` は、`grtl generate` のときに空いている名前（`u_and`、`u_and2` …）に決まる。図にも書き戻すので、
-  draw.io の「ファイルが変更されました」の帯をクリックする
-- `<top>.lib.xml` は同じ部品の draw.io ライブラリ（使わなくてよい）
+- 置き場は `parts` レイヤーにある。画像にするときは draw.io のレイヤー（Cmd/Ctrl+Shift+L）で隠せる
+- `<top>.layout.yaml` の `rules:` の `parts`：`modules`（既定。ファイルリストのモジュールだけ）／`all`（標準の部品も図に出す。左パネルに登録しない場合）／`none`（出さない）
+- `<top>.lib.xml` は全部の部品の draw.io ライブラリ（自動生成。使わなくてよい）
 
 ### 汎用部品
 
@@ -183,7 +189,7 @@ sv:
 ```yaml
 rules:
   net_labels: [clk, rst_n, s_axis_*]  # 線の代わりにピンの横にラベルで描くポート（glob）
-  parts: true          # 図の左の部品置き場（false で出さない）
+  parts: modules       # 図の左の部品置き場。modules / all / none
   port_order: pin      # ポート列の並び。pin: つながるピンの高さ順（交差が少ない）/ yaml: YAMLの順
   column_gap: 200      # ブロックの列の間隔
   row_gap: 80          # 縦に並ぶブロックの間隔（線の通り道）

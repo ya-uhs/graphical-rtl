@@ -1,4 +1,4 @@
-"""Command line: grtl new | open | generate | import | export | diff | check | library."""
+"""Command line: grtl setup | new | open | generate | import | export | diff | check | library."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .check import DesignError
+from .setup import print_setup, run_setup
 from .sync import ERRORS, Paths, SyncError, force, new_design, prepare_open, run_check, run_diff, run_generate, write_library
 
 
@@ -86,7 +87,8 @@ def _open(p: Paths) -> int:
         _log(f"could not start draw.io: open {p.drawio} yourself")
     else:
         _log(f"opened {p.drawio}")
-    _log("draw with the parts next to the diagram (Cmd/Ctrl + drag copies one)")
+    _log("parts: 'graphical-rtl' in draw.io's shape panel (see `grtl setup`), and your modules next to "
+         "the diagram (Cmd/Ctrl + drag copies one)")
     _log(f"after saving in draw.io: grtl generate {p.yaml}")
     return 0
 
@@ -100,6 +102,14 @@ def cmd_new(a: argparse.Namespace) -> int:
     return _open(p)
 
 
+def cmd_setup(a: argparse.Namespace) -> int:
+    if a.print:
+        print(print_setup())
+    else:
+        run_setup(_log, remove=bool(a.remove), profile=Path(a.profile) if a.profile else None)
+    return 0
+
+
 def cmd_open(a: argparse.Namespace) -> int:
     p = Paths.for_design(Path(a.design))
     if not p.yaml.exists() and not p.drawio.exists():
@@ -110,6 +120,12 @@ def cmd_open(a: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="grtl", description="graphical-rtl: draw.io <-> YAML -> SystemVerilog")
     sub = ap.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("setup", help="put the generic parts in draw.io's shape panel (once; close draw.io first)")
+    s.add_argument("--remove", action="store_true", help="take them out again")
+    s.add_argument("--print", action="store_true", help="only print what to paste into Extras > Configuration")
+    s.add_argument("--profile", help="another draw.io profile directory (for testing)")
+    s.set_defaults(fn=cmd_setup)
 
     n = sub.add_parser("new", help="start a design: an empty diagram and its shape library, then open it")
     n.add_argument("design", help="<top> (or <top>.yaml)")

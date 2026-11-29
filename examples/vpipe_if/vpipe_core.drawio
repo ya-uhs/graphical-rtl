@@ -4,8 +4,8 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <object id="grtl:design" label="&lt;b&gt;%top%&lt;/b&gt;&lt;br&gt;H_ACTIVE = %param_H_ACTIVE%&lt;br&gt;V_ACTIVE = %param_V_ACTIVE%" placeholders="1" grtl="design" top="vpipe_core" filelist="vpipe_if.f" logic_modules="lg_*" param_H_ACTIVE="16" param_V_ACTIVE="8" rule_net_labels="" rule_port_order="pin" rule_column_gap="200" rule_row_gap="80" rule_bend_cost="40" rule_cross_cost="120" rule_parts="true" rule_colors="" sv_net_name="{inst}__{port}" sv_indent="2" sv_align="true" sv_params="inline" sv_default_nettype_none="false" sv_header="" grtl_base="aa655f9f108e">
-          <mxCell style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacingLeft=4;strokeColor=#999999;dashed=1;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="grtl:design" label="&lt;b&gt;%top%&lt;/b&gt;&lt;br&gt;H_ACTIVE = %param_H_ACTIVE%&lt;br&gt;V_ACTIVE = %param_V_ACTIVE%" placeholders="1" grtl="design" top="vpipe_core" filelist="vpipe_if.f" logic_modules="lg_*" param_H_ACTIVE="16" param_V_ACTIVE="8" rule_net_labels="" rule_port_order="pin" rule_column_gap="200" rule_row_gap="80" rule_bend_cost="40" rule_cross_cost="120" rule_parts="modules" rule_colors="" sv_net_name="{inst}__{port}" sv_indent="2" sv_align="true" sv_params="inline" sv_default_nettype_none="false" sv_header="" grtl_base="57158dcd7631">
+          <mxCell style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="60" y="-160" width="320" height="56" as="geometry" />
           </mxCell>
         </object>
@@ -392,788 +392,533 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="grtl:parts" value="parts" parent="0" />
-        <object id="grtl:tray" label="parts: Cmd/Ctrl + drag to copy (not part of the circuit)" placeholders="1" grtl="tray" grtl_parts="ddedf4f60ee3">
-          <mxCell style="swimlane;startSize=30;html=1;collapsible=0;connectable=0;dropTarget=0;editable=0;fillColor=#f5f5f5;swimlaneFillColor=#fcfcfc;strokeColor=#bbbbbb;fontColor=#666666;fontStyle=0;" vertex="1" parent="grtl:parts">
-            <mxGeometry x="-560" y="-160" width="560" height="1648" as="geometry" />
+        <object id="grtl:tray" label="parts: Cmd/Ctrl + drag to copy (not part of the circuit)" placeholders="1" grtl="tray" grtl_parts="1ff8f28542f4">
+          <mxCell style="swimlane;startSize=30;html=1;collapsible=0;connectable=0;dropTarget=0;editable=0;deletable=0;fillColor=#f5f5f5;swimlaneFillColor=#fcfcfc;strokeColor=#bbbbbb;fontColor=#666666;fontStyle=0;" vertex="1" parent="grtl:parts">
+            <mxGeometry x="-560" y="-160" width="560" height="1266" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:0:0" label="%name%" placeholders="1" grtl="port" name="new_input" dir="input" type="" placeholder="name">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="50" width="100" height="16" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:1:0" label="%name%" placeholders="1" grtl="port" name="new_output" dir="output" type="" placeholder="name">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="140" y="50" width="100" height="16" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:2:0" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="260" y="50" width="80" height="16" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:3:0" label="%value%" placeholders="1" grtl="const" value="1'b0" placeholder="value">
-          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="360" y="50" width="50" height="16" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:4:0" label="%instance%" placeholders="1" grtl="logic" instance="u_and?" module="grtl_and" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=and;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:4:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:4:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:4:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:4:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:4:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:4:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:5:0" label="%instance%" placeholders="1" grtl="logic" instance="u_or?" module="grtl_or" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=or;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="100" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:5:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:5:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:5:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:5:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:5:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:5:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:6:0" label="%instance%" placeholders="1" grtl="logic" instance="u_not?" module="grtl_not" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.inverter_2;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="180" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:6:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:6:0">
-            <mxGeometry x="-5" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:6:2" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:6:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:7:0" label="%instance%" placeholders="1" grtl="logic" instance="u_nand?" module="grtl_nand" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=and;negating=1;negSize=0.15;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="260" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:7:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:7:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:7:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:7:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:7:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:7:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:8:0" label="%instance%" placeholders="1" grtl="logic" instance="u_nor?" module="grtl_nor" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=or;negating=1;negSize=0.15;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="340" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:8:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:8:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:8:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:8:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:8:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:8:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:9:0" label="%instance%" placeholders="1" grtl="logic" instance="u_xor?" module="grtl_xor" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=xor;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="420" y="86" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:9:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:9:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:9:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:9:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:9:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:9:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:10:0" label="%instance%" placeholders="1" grtl="logic" instance="u_xnor?" module="grtl_xnor" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=mxgraph.electrical.logic_gates.logic_gate;operation=xor;negating=1;negSize=0.15;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="166" width="60" height="40" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:10:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:10:0">
-            <mxGeometry x="-5" y="5" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:10:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:10:0">
-            <mxGeometry x="-5" y="25" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:10:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;noLabel=1;" vertex="1" parent="tray:10:0">
-            <mxGeometry x="55" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:11:0" label="%instance%" placeholders="1" grtl="logic" instance="u_mux2?" module="grtl_mux2" param_W="" unused="">
-          <mxCell style="html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;verticalLabelPosition=bottom;verticalAlign=top;editable=0;resizable=0;rotatable=0;shape=trapezoid;perimeter=none;direction=south;size=0.2;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="100" y="166" width="60" height="80" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:11:1" label="%port%" placeholders="1" grtl="pin" port="d0" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
-            <mxGeometry x="-5" y="15" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:11:2" label="%port%" placeholders="1" grtl="pin" port="d1" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
-            <mxGeometry x="-5" y="35" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:11:3" label="%port%" placeholders="1" grtl="pin" port="sel" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
-            <mxGeometry x="-5" y="55" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:11:4" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
-            <mxGeometry x="55" y="35" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:12:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_dff?" module="grtl_dff" param_W="" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="286" width="100" height="86" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:12:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:12:0">
-            <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:12:2" label="%port%" placeholders="1" grtl="pin" port="d" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:12:0">
-            <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:12:3" label="%port%" placeholders="1" grtl="pin" port="q" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:12:0">
-            <mxGeometry x="95" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:13:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_dffr?" module="grtl_dffr" param_W="" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="140" y="286" width="100" height="106" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:13:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:13:0">
-            <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:13:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:13:0">
-            <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:13:3" label="%port%" placeholders="1" grtl="pin" port="d" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:13:0">
-            <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:13:4" label="%port%" placeholders="1" grtl="pin" port="q" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:13:0">
-            <mxGeometry x="95" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_dffre?" module="grtl_dffre" param_W="" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="260" y="286" width="100" height="126" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:14:0">
-            <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:14:0">
-            <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:3" label="%port%" placeholders="1" grtl="pin" port="en" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:14:0">
-            <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:4" label="%port%" placeholders="1" grtl="pin" port="d" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:14:0">
-            <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:14:5" label="%port%" placeholders="1" grtl="pin" port="q" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:14:0">
-            <mxGeometry x="95" y="45" width="10" height="10" as="geometry" />
-          </mxCell>
-        </object>
-        <object id="tray:15:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2?" module="axis_mux2" param_DW="" unused="">
+        <object id="tray:0:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2?" module="axis_mux2" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="432" width="240" height="246" as="geometry" />
+            <mxGeometry x="20" y="50" width="240" height="246" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:1" label="%port%" placeholders="1" grtl="pin" port="sel" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:1" label="%port%" placeholders="1" grtl="pin" port="sel" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:2" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tdata" dir="input" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:2" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tdata" dir="input" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:3" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tvalid" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:3" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tvalid" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:4" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tready" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:4" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tready" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:5" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tuser" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:5" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tuser" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:6" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tlast" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:6" label="%port%" placeholders="1" grtl="pin" port="s0_axis_tlast" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:7" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tdata" dir="input" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:7" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tdata" dir="input" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:8" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tvalid" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:8" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tvalid" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="165" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:9" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tready" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:9" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tready" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:10" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tuser" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:10" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tuser" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="185" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:11" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tlast" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:11" label="%port%" placeholders="1" grtl="pin" port="s1_axis_tlast" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="205" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:13" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:13" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:14" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:14" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="-5" y="225" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:15" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:15" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:15:16" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:15:0">
+        <object id="tray:0:16" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:0:0">
             <mxGeometry x="235" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:16:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2_if?" module="axis_mux2_if" param_DW="" unused="">
+        <object id="tray:1:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2_if?" module="axis_mux2_if" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="280" y="432" width="160" height="106" as="geometry" />
+            <mxGeometry x="280" y="50" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:16:1" label="%port%" placeholders="1" grtl="pin" port="sel" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:16:0">
+        <object id="tray:1:1" label="%port%" placeholders="1" grtl="pin" port="sel" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:1:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:16:2" label="%port%" placeholders="1" grtl="pin" port="s0_axis" dir="input" tooltip="axis_if.slave">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:16:0">
+        <object id="tray:1:2" label="%port%" placeholders="1" grtl="pin" port="s0_axis" dir="input" tooltip="axis_if.slave">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:1:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:16:3" label="%port%" placeholders="1" grtl="pin" port="s1_axis" dir="input" tooltip="axis_if.slave">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:16:0">
+        <object id="tray:1:3" label="%port%" placeholders="1" grtl="pin" port="s1_axis" dir="input" tooltip="axis_if.slave">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:1:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:16:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:16:0">
+        <object id="tray:1:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:1:0">
             <mxGeometry x="155" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg?" module="axis_reg" param_DW="" unused="">
+        <object id="tray:2:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg?" module="axis_reg" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="698" width="230" height="186" as="geometry" />
+            <mxGeometry x="20" y="316" width="230" height="186" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:3" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:3" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="225" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="225" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="225" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="-5" y="165" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="225" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:17:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:17:0">
+        <object id="tray:2:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:2:0">
             <mxGeometry x="225" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:18:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg_if?" module="axis_reg_if" param_DW="" unused="">
+        <object id="tray:3:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg_if?" module="axis_reg_if" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="270" y="698" width="160" height="106" as="geometry" />
+            <mxGeometry x="270" y="316" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:18:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:18:0">
+        <object id="tray:3:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:3:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:18:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:18:0">
+        <object id="tray:3:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:3:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:18:3" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:18:0">
+        <object id="tray:3:3" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:3:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:18:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:18:0">
+        <object id="tray:3:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:3:0">
             <mxGeometry x="155" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats?" module="axis_stats" param_DW="" param_V_ACTIVE="" unused="">
+        <object id="tray:4:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats?" module="axis_stats" param_DW="" param_V_ACTIVE="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="904" width="230" height="186" as="geometry" />
+            <mxGeometry x="20" y="522" width="230" height="186" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:3" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:3" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="-5" y="165" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:19:13" label="%port%" placeholders="1" grtl="pin" port="stats" dir="output" tooltip="vid_pkg::stats_t">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:19:0">
+        <object id="tray:4:13" label="%port%" placeholders="1" grtl="pin" port="stats" dir="output" tooltip="vid_pkg::stats_t">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:4:0">
             <mxGeometry x="225" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats_if?" module="axis_stats_if" param_DW="" param_V_ACTIVE="" unused="">
+        <object id="tray:5:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats_if?" module="axis_stats_if" param_DW="" param_V_ACTIVE="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="270" y="904" width="160" height="106" as="geometry" />
+            <mxGeometry x="270" y="522" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:20:0">
+        <object id="tray:5:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:5:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:20:0">
+        <object id="tray:5:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:5:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:3" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:20:0">
+        <object id="tray:5:3" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:5:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:20:0">
+        <object id="tray:5:4" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:5:0">
             <mxGeometry x="155" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:20:5" label="%port%" placeholders="1" grtl="pin" port="stats" dir="output" tooltip="vid_pkg::stats_t">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:20:0">
+        <object id="tray:5:5" label="%port%" placeholders="1" grtl="pin" port="stats" dir="output" tooltip="vid_pkg::stats_t">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:5:0">
             <mxGeometry x="155" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj?" module="bright_adj" unused="">
+        <object id="tray:6:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj?" module="bright_adj" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="1110" width="230" height="206" as="geometry" />
+            <mxGeometry x="20" y="728" width="230" height="206" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:3" label="%port%" placeholders="1" grtl="pin" port="offset" dir="input" tooltip="logic signed [8:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:3" label="%port%" placeholders="1" grtl="pin" port="offset" dir="input" tooltip="logic signed [8:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:4" label="%port%" placeholders="1" grtl="pin" port="s_axis_tdata" dir="input" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:5" label="%port%" placeholders="1" grtl="pin" port="s_axis_tvalid" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:6" label="%port%" placeholders="1" grtl="pin" port="s_axis_tready" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="225" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:7" label="%port%" placeholders="1" grtl="pin" port="s_axis_tuser" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:8" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:8" label="%port%" placeholders="1" grtl="pin" port="s_axis_tlast" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="165" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="225" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:10" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="225" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:11" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="-5" y="185" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:12" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="225" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:21:13" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:21:0">
+        <object id="tray:6:13" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:6:0">
             <mxGeometry x="225" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj_if?" module="bright_adj_if" param_DW="" unused="">
+        <object id="tray:7:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj_if?" module="bright_adj_if" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="270" y="1110" width="160" height="126" as="geometry" />
+            <mxGeometry x="270" y="728" width="160" height="126" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:22:0">
+        <object id="tray:7:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:7:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:22:0">
+        <object id="tray:7:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:7:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:3" label="%port%" placeholders="1" grtl="pin" port="offset" dir="input" tooltip="logic signed [8:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:22:0">
+        <object id="tray:7:3" label="%port%" placeholders="1" grtl="pin" port="offset" dir="input" tooltip="logic signed [8:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:7:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:4" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:22:0">
+        <object id="tray:7:4" label="%port%" placeholders="1" grtl="pin" port="s_axis" dir="input" tooltip="axis_if.slave">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:7:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:22:5" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:22:0">
+        <object id="tray:7:5" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:7:0">
             <mxGeometry x="155" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:23:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_and2?" module="lg_and2" param_W="" unused="">
+        <object id="tray:8:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_and2?" module="lg_and2" param_W="" unused="">
           <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="1336" width="110" height="86" as="geometry" />
+            <mxGeometry x="20" y="954" width="110" height="86" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:23:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:23:0">
+        <object id="tray:8:1" label="%port%" placeholders="1" grtl="pin" port="a" dir="input" tooltip="logic [0:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:8:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:23:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:23:0">
+        <object id="tray:8:2" label="%port%" placeholders="1" grtl="pin" port="b" dir="input" tooltip="logic [0:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:8:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:23:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:23:0">
+        <object id="tray:8:3" label="%port%" placeholders="1" grtl="pin" port="y" dir="output" tooltip="logic [0:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:8:0">
             <mxGeometry x="105" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:24:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_reg?" module="lg_reg" param_W="" unused="">
+        <object id="tray:9:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_reg?" module="lg_reg" param_W="" unused="">
           <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="150" y="1336" width="100" height="106" as="geometry" />
+            <mxGeometry x="150" y="954" width="100" height="106" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:24:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:24:0">
+        <object id="tray:9:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:9:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:24:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:24:0">
+        <object id="tray:9:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:9:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:24:3" label="%port%" placeholders="1" grtl="pin" port="d" dir="input" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:24:0">
+        <object id="tray:9:3" label="%port%" placeholders="1" grtl="pin" port="d" dir="input" tooltip="logic [0:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:9:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:24:4" label="%port%" placeholders="1" grtl="pin" port="q" dir="output" tooltip="logic [0:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:24:0">
+        <object id="tray:9:4" label="%port%" placeholders="1" grtl="pin" port="q" dir="output" tooltip="logic [0:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:9:0">
             <mxGeometry x="95" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg?" module="tpg" param_H_ACTIVE="" param_V_ACTIVE="" unused="">
+        <object id="tray:10:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg?" module="tpg" param_H_ACTIVE="" param_V_ACTIVE="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="270" y="1336" width="230" height="146" as="geometry" />
+            <mxGeometry x="270" y="954" width="230" height="146" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:3" label="%port%" placeholders="1" grtl="pin" port="enable" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:3" label="%port%" placeholders="1" grtl="pin" port="enable" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:4" label="%port%" placeholders="1" grtl="pin" port="pattern_sel" dir="input" tooltip="logic [1:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:4" label="%port%" placeholders="1" grtl="pin" port="pattern_sel" dir="input" tooltip="logic [1:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:5" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:5" label="%port%" placeholders="1" grtl="pin" port="m_axis_tdata" dir="output" tooltip="logic [23:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="225" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:6" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:6" label="%port%" placeholders="1" grtl="pin" port="m_axis_tvalid" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="225" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:7" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:7" label="%port%" placeholders="1" grtl="pin" port="m_axis_tready" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="-5" y="125" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:8" label="%port%" placeholders="1" grtl="pin" port="m_axis_tuser" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="225" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:25:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:25:0">
+        <object id="tray:10:9" label="%port%" placeholders="1" grtl="pin" port="m_axis_tlast" dir="output" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:10:0">
             <mxGeometry x="225" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg_if?" module="tpg_if" param_H_ACTIVE="" param_V_ACTIVE="" param_DW="" unused="">
+        <object id="tray:11:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg_if?" module="tpg_if" param_H_ACTIVE="" param_V_ACTIVE="" param_DW="" unused="">
           <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
-            <mxGeometry x="20" y="1502" width="160" height="126" as="geometry" />
+            <mxGeometry x="20" y="1120" width="160" height="126" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:26:0">
+        <object id="tray:11:1" label="%port%" placeholders="1" grtl="pin" port="clk" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
             <mxGeometry x="-5" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:26:0">
+        <object id="tray:11:2" label="%port%" placeholders="1" grtl="pin" port="rst_n" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
             <mxGeometry x="-5" y="65" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:3" label="%port%" placeholders="1" grtl="pin" port="enable" dir="input" tooltip="logic">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:26:0">
+        <object id="tray:11:3" label="%port%" placeholders="1" grtl="pin" port="enable" dir="input" tooltip="logic">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
             <mxGeometry x="-5" y="85" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:4" label="%port%" placeholders="1" grtl="pin" port="pattern_sel" dir="input" tooltip="logic [1:0]">
-          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:26:0">
+        <object id="tray:11:4" label="%port%" placeholders="1" grtl="pin" port="pattern_sel" dir="input" tooltip="logic [1:0]">
+          <mxCell style="rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="tray:11:0">
             <mxGeometry x="-5" y="105" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="tray:26:5" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
-          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:26:0">
+        <object id="tray:11:5" label="%port%" placeholders="1" grtl="pin" port="m_axis" dir="output" tooltip="axis_if.master">
+          <mxCell style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;editable=0;resizable=0;rotatable=0;fontStyle=1;" vertex="1" parent="tray:11:0">
             <mxGeometry x="155" y="45" width="10" height="10" as="geometry" />
           </mxCell>
         </object>

@@ -28,6 +28,20 @@ pip install -e .
 
 これで `grtl` が使える。次からは、ターミナルを開いたら `source .venv/bin/activate` だけ。
 
+### 左パネルへの登録
+
+draw.io の左パネルに、標準の部品（ポート、定数、ゲート、FF など）の `graphical-rtl` を出す。draw.io ごとに1回だけ。
+
+```sh
+grtl setup            # draw.io を閉じてから実行する（取り除くときは grtl setup --remove）
+```
+
+draw.io を一時的に起動し、設定に部品の項目だけを足して閉じる（元の設定の控えの場所が表示される）。使えないときは手で登録する：
+
+1. `grtl setup --print | pbcopy` でクリップボードに入れる
+2. draw.io の *その他 > 設定... > JSON* に貼り付けて *適用*（既に内容があれば、`"libraries"` の項目だけを足す）
+3. draw.io を再起動し、*＋ その他の図形* で `graphical-rtl` にチェックする
+
 ## 使い方
 
 ```sh
@@ -50,12 +64,19 @@ grtl new my_top                   # my_top.yaml と空の図を作って開く
 grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 ```
 
-**部品は図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグでコピーして置く。** 汎用部品（ポート、定数、AND / OR / NOT / XOR / MUX / FF など）と、
-ファイルリストの SV のモジュールが並ぶ。名前の `u_and?` は `grtl generate` のときに `u_and`、`u_and2` … と決まる。
-ポートと定数の名前はダブルクリックで変える。draw.io の標準の図形（Electrical など）は回路として扱わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
+部品は2か所から置く：
+
+| 部品 | 置き方 |
+|---|---|
+| ポート、定数、ネットラベル、反転線、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
+| 自分の SV のモジュール | 図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグ |
+
+名前は `grtl generate` のときに `u_and`、`u_and2` … と自動で決まる。ポートと定数の名前はダブルクリックで変える。
+draw.io 標準の図形（Electrical など）は絵なので、回路には使わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
 
 | コマンド | 内容 |
 |---|---|
+| `grtl setup` | 標準の部品を draw.io の左パネルに登録する（1回だけ） |
 | `grtl new <top>` | 新しい設計を作って開く |
 | `grtl open <top>.yaml` | 図を YAML に合わせてから draw.io で開く。未変換の図は上書きしない |
 | `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
@@ -63,7 +84,7 @@ grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 | `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
 | `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
 | `grtl import <top>.drawio` | 図を採用して YAML を書き換える |
-| `grtl library <top>.yaml` | 部品置き場と同じ部品の draw.io ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
+| `grtl library <top>.yaml` | 全部の部品の draw.io ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
 
 SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
 
@@ -92,6 +113,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
 | `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
+| `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |
 | `src/graphical_rtl/refresh.py` | 下位モジュールの変更を図のピンと部品置き場に反映、部品の名前付け |
 | `src/graphical_rtl/route.py` | 図形を避ける配線（A* と引き直し） |
 | `src/graphical_rtl/diff.py` | 版の間の差分と、変更を色付けした図 |

@@ -40,6 +40,7 @@ from .schema import (
     sink_of,
 )
 from .route import route_tag
+from .standard import standard_hint
 from .svlib import SvError, SvLibrary
 from .tray import LAYER_ID, tray_members
 
@@ -321,7 +322,8 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             named = [d for d in (_describe(by_id.get(i)) for i in shapes) if d]
             where = ("attached to shapes that are not parts from the shape library"
                      + (f" ({', '.join(named)})" if named else "") if shapes else "not attached to anything")
-            warnings.append(f"a line is {where}: it is only a drawing, not in the SV  "
+            hint = next(filter(None, (standard_hint(by_id.get(i)) for i in shapes)), "")
+            warnings.append(f"a line is {where}: it is only a drawing, not in the SV{' - ' + hint if hint else ''}  "
                             f"[cell: {', '.join([e.id, *shapes])}]")
             continue
         wire_ids.add(e.id)
@@ -334,7 +336,8 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                 bad("floating wire: one end is not attached to a pin/port/constant", e.id)
                 problems = True
             elif end.kind == "deco":
-                bad("wire connects to a shape without grtl attributes", e.id, end.cell)
+                bad(standard_hint(by_id.get(end.cell)) or "wire connects to a shape without grtl attributes",
+                    e.id, end.cell)
                 problems = True
             elif end.kind == "block":
                 bad(f"wire is attached to the body of '{end.name}', not to a pin", e.id, end.cell)

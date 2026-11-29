@@ -41,7 +41,7 @@ GATES: dict[str, Gate] = {
     "grtl_mux2": Gate("shape=trapezoid;perimeter=none;direction=south;size=0.2;", 60, 80,
                       (15, 35, 55), (35,), pin_names=True),
 }
-# The order in which they are offered.
+# The order in which they are offered (any others follow).
 ORDER = ("grtl_and", "grtl_or", "grtl_not", "grtl_nand", "grtl_nor", "grtl_xor", "grtl_xnor",
          "grtl_mux2", "grtl_dff", "grtl_dffr", "grtl_dffre")
 

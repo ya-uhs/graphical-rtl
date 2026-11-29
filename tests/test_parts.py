@@ -27,16 +27,26 @@ def _quiet(_m: str) -> None:
 
 @pytest.fixture()
 def new(tmp_path: Path) -> Paths:
-    """A design with no lower modules at all."""
+    """A design with no lower modules at all; every part next to the diagram."""
     assert main(["new", str(tmp_path / "my_top"), "--no-open"]) == 0
-    return Paths.for_design(tmp_path / "my_top.yaml")
+    p = Paths.for_design(tmp_path / "my_top.yaml")
+    _all_parts(p)
+    return p
 
 
 @pytest.fixture()
 def vpipe(workdir: Path) -> Paths:
     p = Paths.for_design(workdir / "vpipe_top.yaml")
     run_generate(p.yaml, workdir / "gen", _quiet)
+    _all_parts(p)
     return p
+
+
+def _all_parts(p: Paths) -> None:
+    text = p.layout.read_text()
+    assert text.count("parts: modules") == 1
+    p.layout.write_text(text.replace("parts: modules", "parts: all"))
+    run_generate(p.yaml, p.base / "gen", _quiet)
 
 
 def _generate(p: Paths) -> list[str]:
@@ -268,13 +278,33 @@ def test_tray_stays_where_it_was_moved(vpipe: Paths) -> None:
 
 
 def test_tray_can_be_turned_off(vpipe: Paths) -> None:
-    lay = vpipe.layout.read_text()
-    vpipe.layout.write_text(lay.replace("parts: true", "parts: false") if "parts: true" in lay
-                            else "rules: {parts: false}\n")
+    vpipe.layout.write_text(vpipe.layout.read_text().replace("parts: all", "parts: none"))
     _generate(vpipe)
     cells = _cells(vpipe)
     assert not any(c.grtl == "tray" or c.id == LAYER_ID for c in cells)
     assert not [m for m in _generate(vpipe) if m.startswith("update:")]
+
+
+def test_tray_has_the_modules_only_by_default(workdir: Path) -> None:
+    p = Paths.for_design(workdir / "vpipe_top.yaml")
+    run_generate(p.yaml, workdir / "gen", _quiet)
+    cells = _cells(p)
+    inside = tray_members(cells)
+    assert {c.attrs["module"] for c in cells if c.id in inside and "module" in c.attrs} == {
+        "tpg", "axis_mux2", "axis_reg", "axis_stats", "bright_adj", "lg_and2", "lg_reg"}
+    assert not [c for c in cells if c.id in inside and c.grtl in ("port", "const", "label")]
+    assert next(c for c in cells if c.id == TRAY_ID).style["deletable"] == "0"  # not by accident
+
+
+def test_no_tray_without_modules(tmp_path: Path) -> None:
+    assert main(["new", str(tmp_path / "t"), "--no-open"]) == 0
+    assert not any(c.grtl == "tray" for c in _cells(Paths.for_design(tmp_path / "t.yaml")))
+
+
+def test_bad_parts_rule(vpipe: Paths, capsys: pytest.CaptureFixture[str]) -> None:
+    vpipe.drawio.write_text(vpipe.drawio.read_text().replace('rule_parts="all"', 'rule_parts="some"'))
+    assert main(["generate", str(vpipe.yaml), "-o", str(vpipe.base / "gen")]) == 1
+    assert "rule_parts" in capsys.readouterr().err
 
 
 def test_part_dragged_out_without_copying(new: Paths) -> None:

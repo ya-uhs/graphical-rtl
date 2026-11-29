@@ -27,7 +27,7 @@ from .drawio import (
 )
 from .gates import gate_of
 from .library import generic_parts, module_parts
-from .schema import NODE_KINDS
+from .schema import NODE_KINDS, LayoutRules
 from .svlib import ModuleInfo, SvLibrary
 from .tray import tray_members, tray_place, update_tray
 
@@ -56,7 +56,7 @@ def tray_place_of(text: str) -> tuple[float, float] | None:
 def refresh(text: str, lib: SvLibrary, annotate: bool = False,
             place: tuple[float, float] | None = None) -> tuple[str, list[str]]:
     """The diagram with its pins and parts tray matching the modules, and what was
-    changed. annotate: also give parts fresh from the tray ("u_and?") their names."""
+    changed. annotate: also give parts that have no name yet ("u_and?") one."""
     root = ET.fromstring(text)
     pages = [root] if root.tag == "mxGraphModel" else list(root.findall("diagram"))
     if not pages:
@@ -81,10 +81,11 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
                 notes.append(f"{c.attrs.get('instance', '').strip()} ({m.name}): {note}")
     design = next((c for c in cells if c.grtl == "design"), None)
     if design is not None:
-        on = design.attrs.get("rule_parts", "true").strip().lower() not in ("false", "no", "off", "0")
+        want = tray_rule(design.attrs.get("rule_parts", ""))
         logic = split_list(design.attrs.get("logic_modules", ""))
-        parts = [*generic_parts(), *module_parts(lib, logic)] if on else None
-        note = update_tray(cells_elem, read_cells(model), parts, place)
+        parts = module_parts(lib, logic) if want != "none" else []
+        parts = [*generic_parts(), *parts] if want == "all" else [p for p in parts if p.title not in lib.builtin]
+        note = update_tray(cells_elem, read_cells(model), parts or None, place)
         if note:
             notes.append(note)
     if not notes:
@@ -114,6 +115,13 @@ def _annotate(cells: list[Cell], tray: set[str]) -> list[str]:
         c.attrs["instance"] = name
         named.append(name)
     return [f"named {', '.join(named)}"] if named else []
+
+
+def tray_rule(text: str) -> str:
+    try:
+        return LayoutRules.model_validate({"parts": text.strip()} if text.strip() else {}).parts
+    except ValueError:
+        return "modules"  # reported by the import
 
 
 def _tidy_names(cells: ET.Element) -> list[str]:

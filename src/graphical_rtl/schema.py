@@ -299,12 +299,19 @@ class LayoutRules(_Model):
     # Router costs, in pixels of wire length.
     bend_cost: int = Field(default=40, ge=0)
     cross_cost: int = Field(default=120, ge=0)
-    # The parts tray next to the diagram (to copy parts from).
-    parts: bool = True
+    # The parts tray next to the diagram (to copy parts from): the modules of the file
+    # list, also the generic parts ("all"; they are in draw.io's panel after
+    # `grtl setup`), or no tray.
+    parts: Literal["modules", "all", "none"] = "modules"
     # Signal colours: name pattern (glob) -> colour ("#e07000", "#e70", "orange").
     # A pattern matches a top-level port, or the driving pin "<inst>.<port>";
     # the first matching pattern wins. Coloured: wires, net labels, ports.
     colors: dict[str, str] = Field(default_factory=dict[str, str])
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, v: object) -> object:
+        return {"true": "all", "false": "none"}.get(str(v).lower(), v)
 
     @field_validator("colors")
     @classmethod

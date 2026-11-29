@@ -18,7 +18,7 @@ SIG_ATTR = "grtl_parts"
 WIDTH = 560
 _TITLE = 30
 _GAP = 20
-_STYLE = (f"swimlane;startSize={_TITLE};html=1;collapsible=0;connectable=0;dropTarget=0;editable=0;"
+_STYLE = (f"swimlane;startSize={_TITLE};html=1;collapsible=0;connectable=0;dropTarget=0;editable=0;deletable=0;"
           "fillColor=#f5f5f5;swimlaneFillColor=#fcfcfc;strokeColor=#bbbbbb;fontColor=#666666;fontStyle=0;")
 
 

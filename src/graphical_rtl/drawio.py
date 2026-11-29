@@ -64,6 +64,10 @@ def _ceil10(v: float) -> int:
     return int(-(-v // 10) * 10)
 
 
+def snap10(v: float) -> int:
+    return int(round(v / 10.0) * 10)
+
+
 def node_size(kind: str, inst: str, module: str, ins: list[str], outs: list[str]) -> tuple[int, int]:
     n = max(len(ins), len(outs), 1)
     longest_in = max((len(p) for p in ins), default=0)
@@ -131,7 +135,7 @@ STYLE = {
     "const": "rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;"
     "fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];" + _FIXED,
     "design": "text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;"
-    "spacingLeft=4;strokeColor=#999999;dashed=1;" + _LOCK,
+    "spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;" + _LOCK,
     "wire": "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
     "exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
     "startArrow=none;endArrow=block;endFill=1;endSize=4;",

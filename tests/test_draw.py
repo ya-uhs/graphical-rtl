@@ -161,6 +161,7 @@ def _line(ends: str) -> str:
 
 @pytest.mark.parametrize("ends,expect", [
     ('source="s1" target="s2"', "(and, 'Note')"),
+    ('source="s2" target="s1"', "use grtl_and of 'graphical-rtl' in the shape panel"),
     ('source="s1"', "(and)"),
     ("", "not attached to anything"),
 ])

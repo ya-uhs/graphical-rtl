@@ -70,10 +70,21 @@ def generic_parts() -> list[Part]:
     return out
 
 
+def inverted_wire() -> Part:
+    """A wire with an oval at the sink end."""
+    model, root = new_model()
+    e = ET.SubElement(root, "mxCell", {"id": "wire:new", "edge": "1", "parent": "1",
+                                       "style": merge_style(STYLE["wire"], STYLE["wire_inv"])})
+    g = ET.SubElement(e, "mxGeometry", {"width": "80", "relative": "1", "as": "geometry"})
+    ET.SubElement(g, "mxPoint", {"x": "0", "y": "0", "as": "sourcePoint"})
+    ET.SubElement(g, "mxPoint", {"x": "80", "y": "0", "as": "targetPoint"})
+    return Part("inverted wire", model, 80, 10)
+
+
 def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
     """One shape per module: the built-in parts, then those of the file list."""
     out: list[Part] = []
-    builtin = [n for n in ORDER if n in lib.builtin]
+    builtin = [*(n for n in ORDER if n in lib.builtin), *sorted(set(lib.builtin) - set(ORDER))]
     for name in [*builtin, *sorted(n for n in lib.modules if n not in lib.builtin)]:
         m = lib.modules.get(name)
         if m is None:
@@ -101,14 +112,7 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
                STYLE["design"], "1", Box(0, 0, w, h))
     parts = [Part("design (top, filelist, param_*)", model, w, h), *generic_parts()]
 
-    # inverted wire (oval at the sink end)
-    model, root = new_model()
-    e = ET.SubElement(root, "mxCell", {"id": "wire:new", "edge": "1", "parent": "1",
-                                       "style": merge_style(STYLE["wire"], STYLE["wire_inv"])})
-    g = ET.SubElement(e, "mxGeometry", {"width": "80", "relative": "1", "as": "geometry"})
-    ET.SubElement(g, "mxPoint", {"x": "0", "y": "0", "as": "sourcePoint"})
-    ET.SubElement(g, "mxPoint", {"x": "80", "y": "0", "as": "targetPoint"})
-    parts += [Part("inverted wire", model, 80, 10), *module_parts(lib, logic_modules)]
+    parts += [inverted_wire(), *module_parts(lib, logic_modules)]
 
     entries = [{"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h,
                 "title": p.title, "aspect": "fixed"} for p in parts]
