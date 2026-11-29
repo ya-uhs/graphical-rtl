@@ -20,7 +20,7 @@
 必要なもの：Python 3.12 以上（macOS 標準の python3 は古いので `brew install python`）と draw.io（`brew install --cask drawio`）。
 
 ```sh
-git clone <このリポジトリ> && cd graphical-rtl
+git clone https://github.com/ya-uhs/graphical-rtl.git && cd graphical-rtl
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
@@ -154,3 +154,7 @@ make typecheck              # pyright (strict)
 ```
 
 対象は既定で vpipe。別の設計は `make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml` のように指定する。
+
+## ライセンス
+
+[MIT](LICENSE)
