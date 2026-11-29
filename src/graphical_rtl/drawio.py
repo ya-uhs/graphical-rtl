@@ -110,6 +110,8 @@ STYLE = {
     "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + _LOCK,
     "logic": "rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
     "fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;" + _LOCK,
+    "gate": "html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;"
+    "verticalLabelPosition=bottom;verticalAlign=top;" + _LOCK,
     "pin_in": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;"
     "spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;" + _LOCK,

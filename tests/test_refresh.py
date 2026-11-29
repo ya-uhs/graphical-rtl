@@ -218,8 +218,10 @@ def test_compressed_diagram(p: Paths) -> None:
 def test_stray_newlines_in_names(p: Paths) -> None:
     """Return in draw.io's Edit Data adds a line break, which breaks the label."""
     text = p.drawio.read_text()
-    p.drawio.write_text(text.replace('instance="u_sel_and"', 'instance="u_my_and&#10;"')
-                        .replace('module="lg_and2"', 'module="lg_and2&#10;&#10;"'))
+    at = text.index('instance="u_sel_and" module="lg_and2"')
+    p.drawio.write_text(text[:at] + text[at:].replace(
+        'instance="u_sel_and" module="lg_and2"',
+        'instance="u_my_and&#10;" module="lg_and2&#10;&#10;"', 1))
     log = _generate(p)
     assert any("removed stray line breaks from 2 names" in m for m in log)
     assert 'instance="u_my_and"' in p.drawio.read_text() and 'module="lg_and2"' in p.drawio.read_text()
@@ -238,5 +240,5 @@ def test_did_you_mean(name: str, expect: str) -> None:
 
 def test_unknown_module_suggests(p: Paths) -> None:
     p.yaml.write_text(p.yaml.read_text().replace("module: lg_and2", "module: u_sel_and"))
-    with pytest.raises(DesignError, match=r"'u_sel_and' is not in the file list \(did you mean lg_and2\?\)"):
+    with pytest.raises(DesignError, match=r"'u_sel_and' is not in the file list \(did you mean lg_and2 or grtl_and\?\)"):
         _generate(p)

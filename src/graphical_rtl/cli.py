@@ -86,7 +86,7 @@ def _open(p: Paths) -> int:
         _log(f"could not start draw.io: open {p.drawio} yourself")
     else:
         _log(f"opened {p.drawio}")
-    _log(f"shapes to draw with: File > Open Library > {p.base / (p.stem + '.lib.xml')}")
+    _log("draw with the parts next to the diagram (Cmd/Ctrl + drag copies one)")
     _log(f"after saving in draw.io: grtl generate {p.yaml}")
     return 0
 
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
 
     n = sub.add_parser("new", help="start a design: an empty diagram and its shape library, then open it")
     n.add_argument("design", help="<top> (or <top>.yaml)")
-    n.add_argument("--filelist", help="file list of the lower modules (default: the only .f file there)")
+    n.add_argument("--filelist", help="file list of the lower modules (default: the .f file there, if there is one)")
     n.add_argument("--logic", default="lg_*", help="modules drawn as logic nodes (default: lg_*)")
     n.add_argument("--no-open", action="store_true", help="only write the files")
     n.set_defaults(fn=cmd_new)

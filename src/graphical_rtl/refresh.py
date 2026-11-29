@@ -25,24 +25,38 @@ from .drawio import (
     read_pages,
     split_list,
 )
+from .gates import gate_of
+from .library import generic_parts, module_parts
 from .schema import NODE_KINDS
 from .svlib import ModuleInfo, SvLibrary
+from .tray import tray_members, tray_place, update_tray
 
 # Attributes that are names: a stray newline typed in Edit Data breaks the label.
 _NAMES = ("instance", "module", "name", "value", "top", "filelist")
 
 
 def filelist_of(text: str) -> str | None:
-    """The file list named on the diagram's title box."""
+    """The file list named on the diagram's title box ("" if it names none)."""
     pages = read_pages(text)
     for c in read_cells(page_model(pages[0])) if pages else []:
         if c.grtl == "design":
-            return c.attrs.get("filelist", "").strip() or None
+            return c.attrs.get("filelist", "").strip()
     return None
 
 
-def refresh(text: str, lib: SvLibrary) -> tuple[str, list[str]]:
-    """The diagram with its pins matching the modules, and what was changed."""
+def tray_place_of(text: str) -> tuple[float, float] | None:
+    """Where the parts tray of a diagram is (it may have been moved)."""
+    try:
+        pages = read_pages(text)
+        return tray_place(read_cells(page_model(pages[0]))) if pages else None
+    except (ET.ParseError, ValueError):
+        return None
+
+
+def refresh(text: str, lib: SvLibrary, annotate: bool = False,
+            place: tuple[float, float] | None = None) -> tuple[str, list[str]]:
+    """The diagram with its pins and parts tray matching the modules, and what was
+    changed. annotate: also give parts fresh from the tray ("u_and?") their names."""
     root = ET.fromstring(text)
     pages = [root] if root.tag == "mxGraphModel" else list(root.findall("diagram"))
     if not pages:
@@ -53,14 +67,26 @@ def refresh(text: str, lib: SvLibrary) -> tuple[str, list[str]]:
         return text, []
     notes = _tidy_names(cells_elem)
     cells = read_cells(model)
+    tray = tray_members(cells)
+    if annotate:
+        notes += _annotate(cells, tray)
     wired = {end for c in cells if c.edge for end in (c.source, c.target) if end}
     for c in cells:
-        m = lib.modules.get(c.attrs.get("module", "").strip()) if c.grtl in NODE_KINDS else None
-        if m is not None and c.box is not None:
+        module = c.attrs.get("module", "").strip()
+        m = lib.modules.get(module) if c.grtl in NODE_KINDS and c.id not in tray else None
+        if m is not None and c.box is not None and gate_of(module, len(m.inputs), len(m.outputs)) is None:
             pins = [x for x in cells if x.parent == c.id and x.grtl in ("pin", "stale")]
             note = _refresh_block(cells_elem, c, pins, m, wired)
             if note:
                 notes.append(f"{c.attrs.get('instance', '').strip()} ({m.name}): {note}")
+    design = next((c for c in cells if c.grtl == "design"), None)
+    if design is not None:
+        on = design.attrs.get("rule_parts", "true").strip().lower() not in ("false", "no", "off", "0")
+        logic = split_list(design.attrs.get("logic_modules", ""))
+        parts = [*generic_parts(), *module_parts(lib, logic)] if on else None
+        note = update_tray(cells_elem, read_cells(model), parts, place)
+        if note:
+            notes.append(note)
     if not notes:
         return text, []
     if root is not model and pages[0].find("mxGraphModel") is None:  # was compressed
@@ -68,6 +94,26 @@ def refresh(text: str, lib: SvLibrary) -> tuple[str, list[str]]:
         pages[0].append(model)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + "\n", notes
+
+
+def _annotate(cells: list[Cell], tray: set[str]) -> list[str]:
+    """"u_and?" -> u_and, u_and2, ... (the first that is free)."""
+    used = {c.attrs.get(k, "").strip() for c in cells if c.id not in tray for k in ("instance", "name")}
+    named: list[str] = []
+    for c in cells:
+        inst = c.attrs.get("instance", "").strip()
+        if c.id in tray or not inst.endswith("?"):
+            continue
+        base, n = inst.rstrip("?"), 1
+        name = base
+        while name in used:
+            n += 1
+            name = f"{base}{n}"
+        used.add(name)
+        c.elem.set("instance", name)
+        c.attrs["instance"] = name
+        named.append(name)
+    return [f"named {', '.join(named)}"] if named else []
 
 
 def _tidy_names(cells: ET.Element) -> list[str]:

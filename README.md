@@ -43,14 +43,16 @@ grtl generate examples/vpipe/vpipe_top.yaml   # → vpipe_top.yaml と gen/vpipe
 変換は `grtl generate` を実行したときだけ行う。YAML を直接（または AI が）編集した場合も同じコマンドで、図と SV に反映される。
 そのとき図を開いていれば、draw.io に「ファイルが変更されました」と出るので、その帯をクリックする（開き直してもよい）。
 
-新しく描き始めるときは、下位の SV を並べたファイルリスト（`my.f`）を用意して
+新しく描き始めるとき：
 
 ```sh
-grtl new my_top --filelist my.f   # my_top.yaml と空の図、部品ライブラリを作って開く
+grtl new my_top                   # my_top.yaml と空の図を作って開く
+grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 ```
 
-部品は draw.io の *ファイル > ライブラリを開く*（Open Library）で `<top>.lib.xml` を読み込んで使う。
-draw.io の標準の図形（Electrical など）は回路として扱わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
+**部品は図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグでコピーして置く。** 汎用部品（ポート、定数、AND / OR / NOT / XOR / MUX / FF など）と、
+ファイルリストの SV のモジュールが並ぶ。名前の `u_and?` は `grtl generate` のときに `u_and`、`u_and2` … と決まる。
+ポートと定数の名前はダブルクリックで変える。draw.io の標準の図形（Electrical など）は回路として扱わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
 
 | コマンド | 内容 |
 |---|---|
@@ -61,7 +63,7 @@ draw.io の標準の図形（Electrical など）は回路として扱わない�
 | `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
 | `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
 | `grtl import <top>.drawio` | 図を採用して YAML を書き換える |
-| `grtl library <top>.yaml` | 部品ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
+| `grtl library <top>.yaml` | 部品置き場と同じ部品の draw.io ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
 
 SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
 
@@ -88,7 +90,9 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/check.py` | 検査と接続の解決（未接続・幅不一致・名前衝突など） |
 | `src/graphical_rtl/generate.py` | YAML → SV |
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
-| `src/graphical_rtl/library.py` | draw.io 図形ライブラリの生成 |
+| `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
+| `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
+| `src/graphical_rtl/refresh.py` | 下位モジュールの変更を図のピンと部品置き場に反映、部品の名前付け |
 | `src/graphical_rtl/route.py` | 図形を避ける配線（A* と引き直し） |
 | `src/graphical_rtl/diff.py` | 版の間の差分と、変更を色付けした図 |
 | `src/graphical_rtl/sync.py` / `cli.py` | ハッシュによる同期方向の判定、古い図の検出、`grtl` コマンド |

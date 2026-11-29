@@ -116,12 +116,13 @@ def logic_module(design: Design, module: str) -> bool:
     return any(fnmatch.fnmatchcase(module, pat) for pat in design.logic_modules)
 
 
-def did_you_mean(name: str, options: Iterable[str], what: str = "") -> str:
+def did_you_mean(name: str, options: Iterable[str], what: str = "", hide: Iterable[str] = ()) -> str:
     """" (did you mean x?)" for an unknown name, else a list of what there is."""
     names = sorted(options)
     close = difflib.get_close_matches(name, names, 2, 0.5)
     if close:
         return f" (did you mean {' or '.join(close)}?)"
+    names = [n for n in names if n not in set(hide)]
     if not what or not names:
         return ""
     return f" ({what}: {', '.join(names[:12])}{', ...' if len(names) > 12 else ''})"
@@ -161,7 +162,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             err(
                 f"{iname}: module '{node.module}' "
                 + (f"cannot be elaborated: {why}" if why else "is not in the file list"
-                   + did_you_mean(node.module, mods, "modules")),
+                   + did_you_mean(node.module, mods, "modules", hide=lib.builtin)),
                 f"node:{iname}",
             )
             continue

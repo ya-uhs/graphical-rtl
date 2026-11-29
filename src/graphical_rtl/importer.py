@@ -41,6 +41,7 @@ from .schema import (
 )
 from .route import route_tag
 from .svlib import SvError, SvLibrary
+from .tray import LAYER_ID, tray_members
 
 
 class ImportFailed(Exception):
@@ -99,7 +100,7 @@ def _describe(c: Cell | None) -> str:
 
 
 def load_library(base_dir: Path, filelist: str) -> SvLibrary:
-    return SvLibrary.from_filelist(base_dir / filelist)
+    return SvLibrary.load(base_dir, filelist)
 
 
 def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Imported:
@@ -121,6 +122,9 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     except (ET.ParseError, ValueError) as e:
         raise ImportFailed([f"cannot read draw.io file: {e}"]) from e
 
+    tray = tray_members(cells)  # parts to copy from: not in the circuit
+    tray_shapes = {c.id for c in cells if c.id in tray and c.vertex}
+    cells = [c for c in cells if c.id not in tray]
     by_id = {c.id: c for c in cells}
     root_ids = {c.id for c in cells if c.parent is None}
     layer_ids = [c.id for c in cells if c.parent in root_ids and not c.vertex and not c.edge]
@@ -156,8 +160,8 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     dc = designs[0]
     top = dc.attrs.get("top", "").strip()
     filelist = dc.attrs.get("filelist", "").strip()
-    if not top or not filelist:
-        raise ImportFailed([f"design shape needs 'top' and 'filelist' attributes  [cell: {dc.id}]"])
+    if not top:
+        raise ImportFailed([f"design shape needs a 'top' attribute  [cell: {dc.id}]"])
     parameters: dict[str, int] = {}
     for k, v in dc.attrs.items():
         if k.startswith("param_") and v.strip():
@@ -298,6 +302,9 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         direction = "output" if port_raw.get(name, ("", None))[0] == "output" else ""
         ends[c.id] = _End("label", name, direction, c.id)
 
+    for cid in tray_shapes:
+        ends[cid] = _End("tray", cell=cid)
+
     # -- wires -------------------------------------------------------------------
     # sink -> [(edge, driver, invert, sink end)]
     wires: dict[str, list[tuple[Cell, _End, bool, _End]]] = {}
@@ -331,6 +338,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                 problems = True
             elif end.kind == "block":
                 bad(f"wire is attached to the body of '{end.name}', not to a pin", e.id, end.cell)
+                problems = True
+            elif end.kind == "tray":
+                bad("wire is attached to a part in the parts tray: copy the part out first "
+                    "(Cmd/Ctrl + drag)", e.id, end.cell)
                 problems = True
             elif end.kind == "stale":
                 bad(f"{end.name}: the module has no such port any more: delete the wire, or move it "
@@ -392,7 +403,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             bad("shapes inside circuit shapes are not supported (move it out)", c.id, c.parent or "")
             continue
         elem = c.elem
-        if c.parent == first_layer and first_layer != "1":
+        if c.parent == LAYER_ID or (c.parent == first_layer and first_layer != "1"):
             elem = ET.fromstring(ET.tostring(elem))
             mx = elem if elem.tag == "mxCell" else elem.find("mxCell")
             if mx is not None:

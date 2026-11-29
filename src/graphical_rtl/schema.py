@@ -152,8 +152,9 @@ SV_FIELDS: tuple[str, ...] = tuple(SvStyle.model_fields)
 
 class Design(_Model):
     top: str
-    # File list of the lower-level modules (relative to the YAML file).
-    filelist: str
+    # File list of the lower-level modules (relative to the YAML file). Empty: the
+    # design uses built-in parts only.
+    filelist: str = ""
     # Module name globs offered as logic nodes in the generated shape library.
     logic_modules: list[str] = Field(default_factory=list[str])
     # How the generated SV is formatted.
@@ -298,6 +299,8 @@ class LayoutRules(_Model):
     # Router costs, in pixels of wire length.
     bend_cost: int = Field(default=40, ge=0)
     cross_cost: int = Field(default=120, ge=0)
+    # The parts tray next to the diagram (to copy parts from).
+    parts: bool = True
     # Signal colours: name pattern (glob) -> colour ("#e07000", "#e70", "orange").
     # A pattern matches a top-level port, or the driving pin "<inst>.<port>";
     # the first matching pattern wins. Coloured: wires, net labels, ports.
@@ -347,7 +350,9 @@ def num(v: float) -> Num:
 
 
 def design_to_data(d: Design) -> dict[str, object]:
-    out: dict[str, object] = {"top": d.top, "filelist": d.filelist}
+    out: dict[str, object] = {"top": d.top}
+    if d.filelist:
+        out["filelist"] = d.filelist
     if d.logic_modules:
         out["logic_modules"] = list(d.logic_modules)
     out["sv"] = d.sv.model_dump()

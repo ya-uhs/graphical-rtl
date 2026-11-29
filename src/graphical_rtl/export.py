@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from .check import Resolved, driver_key
+from .gates import gate_of
 from .route import Point, Wire, route_all, route_tag
 from .svlib import PortInfo
 from .drawio import (
@@ -82,6 +83,9 @@ def node_dims(res: Resolved, name: str) -> tuple[int, int]:
     pins = res.pins[name]
     ins = [p.name for p in pins.values() if p.direction == "input"]
     outs = [p.name for p in pins.values() if p.direction == "output"]
+    gate = gate_of(node.module, len(ins), len(outs))
+    if gate is not None:
+        return gate.w, gate.h
     params = _node_label_params(res, name)
     w, h = node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
     return w, h
@@ -164,10 +168,9 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     # -- nodes -----------------------------------------------------------------
     rel_y: dict[str, float] = {}  # pin centre relative to its node's top
     for n in d.nodes:
-        for group in ("input", "output"):
-            names = [p.name for p in res.pins[n].values() if p.direction == group]
-            for i, pn in enumerate(names):
-                rel_y[f"{n}.{pn}"] = pin_offset(i) + PIN / 2
+        rows = pin_rows(d.nodes[n].module, list(res.pins[n].values()))
+        for pn, y in rows.items():
+            rel_y[f"{n}.{pn}"] = y + PIN / 2
 
     placed = [n for n in d.nodes if n in lay.nodes]
     new = [n for n in d.nodes if n not in lay.nodes]
@@ -443,6 +446,17 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
     return to_text(mxfile), lay
 
 
+def pin_rows(module: str, pins: list[PortInfo]) -> dict[str, float]:
+    """Top edge of each pin, relative to its block."""
+    names = {k: [p.name for p in pins if p.direction == k] for k in ("input", "output")}
+    gate = gate_of(module, len(names["input"]), len(names["output"]))
+    out: dict[str, float] = {}
+    for k, group in names.items():
+        ys = None if gate is None else gate.ins if k == "input" else gate.outs
+        out.update({n: pin_offset(i) if ys is None else float(ys[i]) for i, n in enumerate(group)})
+    return out
+
+
 def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[str, str],
              param_names: list[str], unused: list[str], pins: list[PortInfo], box: Box) -> None:
     """A block / logic node with its pins (inputs left, outputs right)."""
@@ -454,20 +468,26 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
     shown = ", ".join(f"{k}=%param_{k}%" for k, v in params.items() if v != "")
     label = ('<b>%instance%</b><br><font style="font-size:10px">%module%'
              + (f" #({shown})" if shown else "") + "</font>")
-    add_object(root, f"node:{iname}", label, attrs, STYLE[kind], "1", box)
-    index = {"input": 0, "output": 0}
+    style = STYLE[kind]
+    gate = gate_of(module, sum(p.direction == "input" for p in pins),
+                   sum(p.direction == "output" for p in pins))
+    if gate is not None:  # the symbol says what it is
+        label = "%instance%" + (f" #({shown})" if shown else "")
+        style = merge_style(STYLE["gate"], gate.style)
+    add_object(root, f"node:{iname}", label, attrs, style, "1", box)
+    rows = pin_rows(module, pins)
     for pi in pins:
-        i = index.get(pi.direction, 0)
-        index[pi.direction] = i + 1
         x = -PIN / 2 if pi.direction == "input" else box.w - PIN / 2
         style = STYLE["pin_in" if pi.direction == "input" else "pin_out"]
         if pi.iface is not None:
             style = merge_style(style, STYLE["pin_if"])
         if pi.name in unused:
             style = merge_style(style, STYLE["pin_unused"])
+        if gate is not None and not gate.pin_names:
+            style = merge_style(style, "noLabel=1;")
         o = add_object(root, f"pin:{iname}.{pi.name}", "%port%",
                        {"grtl": "pin", "port": pi.name, "dir": pi.direction},
-                       style, f"node:{iname}", Box(x, pin_offset(i), PIN, PIN))
+                       style, f"node:{iname}", Box(x, rows.get(pi.name, pin_offset(0)), PIN, PIN))
         o.set("tooltip", pi.full_type)
 
 
@@ -553,6 +573,8 @@ def rule_attrs(rules: LayoutRules) -> dict[str, str]:
             text = ", ".join(str(x) for x in cast(list[object], v))
         elif isinstance(v, dict):
             text = ", ".join(f"{a}={b}" for a, b in cast(dict[str, str], v).items())
+        elif isinstance(v, bool):
+            text = "true" if v else "false"
         else:
             text = str(v)
         out[f"rule_{k}"] = text

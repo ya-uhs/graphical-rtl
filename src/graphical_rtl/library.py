@@ -11,6 +11,7 @@ import fnmatch
 import html
 import json
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from typing import cast
 
 from .drawio import (
@@ -28,28 +29,26 @@ from .drawio import (
     title_size,
 )
 from .export import add_node, rule_attrs
+from .gates import ORDER, default_instance, gate_of
 from .schema import LayoutRules
 from .svlib import SvLibrary
 
 
-def _entry(model: ET.Element, title: str, w: float, h: float) -> dict[str, object]:
-    xml = ET.tostring(model, encoding="unicode")
-    return {"xml": compress(xml), "w": w, "h": h, "title": title, "aspect": "fixed"}
+@dataclass(frozen=True)
+class Part:
+    """A shape to draw with: its cells (a model of its own) and size."""
+
+    title: str
+    model: ET.Element
+    w: float
+    h: float
+    below: float = 0  # room for a label under the shape
+    group: str = ""  # parts of a group are kept together
 
 
-def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: str = "") -> str:
-    entries: list[dict[str, object]] = []
-
-    # design (title) shape
-    model, root = new_model()
-    w, h = title_size(0)
-    add_object(root, "grtl:design", "<b>%top%</b>",
-               {"grtl": "design", "top": top, "filelist": filelist,
-                "logic_modules": ", ".join(logic_modules), **rule_attrs(LayoutRules())},
-               STYLE["design"], "1", Box(0, 0, w, h))
-    entries.append(_entry(model, "design (top, filelist, param_*)", w, h))
-
-    # ports and constant
+def generic_parts() -> list[Part]:
+    """Ports, constant and net label."""
+    out: list[Part] = []
     for direction in ("input", "output"):
         model, root = new_model()
         w, h = port_size("port_name")
@@ -57,18 +56,50 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
                    {"grtl": "port", "name": f"new_{direction}", "dir": direction, "type": ""},
                    STYLE["port_in" if direction == "input" else "port_out"], "1", Box(0, 0, w, h),
                    edits="name")
-        entries.append(_entry(model, f"{direction} port", w, h))
+        out.append(Part(f"{direction} port", model, w, h))
     model, root = new_model()
     w, h = label_size("port_name")
     add_object(root, "label:new", "%name%", {"grtl": "label", "name": "clk"},
                STYLE["label"], "1", Box(0, 0, w, h), edits="name")
-    entries.append(_entry(model, "net label (name of a top-level port)", w, h))
-
+    out.append(Part("net label (name of a top-level port)", model, w, h))
     model, root = new_model()
     w, h = const_size("1'b0")
     add_object(root, "const:new", "%value%", {"grtl": "const", "value": "1'b0"},
                STYLE["const"], "1", Box(0, 0, w, h), edits="value")
-    entries.append(_entry(model, "constant", w, h))
+    out.append(Part("constant", model, w, h))
+    return out
+
+
+def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
+    """One shape per module: the built-in parts, then those of the file list."""
+    out: list[Part] = []
+    builtin = [n for n in ORDER if n in lib.builtin]
+    for name in [*builtin, *sorted(n for n in lib.modules if n not in lib.builtin)]:
+        m = lib.modules.get(name)
+        if m is None:
+            continue
+        logic = name in lib.builtin or any(fnmatch.fnmatchcase(name, p) for p in logic_modules)
+        kind = "logic" if logic else "block"
+        inst = default_instance(name)
+        ins = [p.name for p in m.inputs]
+        outs = [p.name for p in m.outputs]
+        gate = gate_of(name, len(ins), len(outs))
+        w, h = (gate.w, gate.h) if gate is not None else node_size(kind, inst, name, ins, outs)
+        model, root = new_model()
+        add_node(root, kind, inst, name, {}, [p.name for p in m.params], [], m.ports, Box(0, 0, w, h))
+        out.append(Part(name, model, w, h, 20 if gate is not None else 0,
+                        "gates" if gate is not None else "registers" if name in lib.builtin else "modules"))
+    return out
+
+
+def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: str = "") -> str:
+    model, root = new_model()
+    w, h = title_size(0)
+    add_object(root, "grtl:design", "<b>%top%</b>",
+               {"grtl": "design", "top": top, "filelist": filelist,
+                "logic_modules": ", ".join(logic_modules), **rule_attrs(LayoutRules())},
+               STYLE["design"], "1", Box(0, 0, w, h))
+    parts = [Part("design (top, filelist, param_*)", model, w, h), *generic_parts()]
 
     # inverted wire (oval at the sink end)
     model, root = new_model()
@@ -77,20 +108,10 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
     g = ET.SubElement(e, "mxGeometry", {"width": "80", "relative": "1", "as": "geometry"})
     ET.SubElement(g, "mxPoint", {"x": "0", "y": "0", "as": "sourcePoint"})
     ET.SubElement(g, "mxPoint", {"x": "80", "y": "0", "as": "targetPoint"})
-    entries.append(_entry(model, "inverted wire", 80, 10))
+    parts += [Part("inverted wire", model, 80, 10), *module_parts(lib, logic_modules)]
 
-    # modules
-    for name, m in sorted(lib.modules.items()):
-        kind = "logic" if any(fnmatch.fnmatchcase(name, p) for p in logic_modules) else "block"
-        inst = f"u_{name}"
-        ins = [p.name for p in m.inputs]
-        outs = [p.name for p in m.outputs]
-        w, h = node_size(kind, inst, name, ins, outs)
-        model, root = new_model()
-        add_node(root, kind, inst, name, {}, [p.name for p in m.params], [], m.ports,
-                 Box(0, 0, w, h))
-        entries.append(_entry(model, name, w, h))
-
+    entries = [{"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h,
+                "title": p.title, "aspect": "fixed"} for p in parts]
     body = json.dumps(entries, indent=1)
     return f"<mxlibrary>{html.escape(body, quote=False)}</mxlibrary>\n"
 

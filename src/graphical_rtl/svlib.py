@@ -17,6 +17,8 @@ from typing import Any, Literal, cast
 import pyslang
 from pyslang import ast, parsing, syntax
 
+from .gates import builtin_files
+
 Direction = Literal["input", "output", "inout"]
 
 _DIRS: dict[ast.ArgumentDirection, Direction] = {
@@ -266,6 +268,11 @@ class SvLibrary:
             if not f.is_file():
                 raise SvError(f"source file not found: {f}")
             self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
+        # Built-in parts (a module of the same name in the file list wins).
+        own = {d.name for d in self._compile("", "").getDefinitions() if isinstance(d, ast.DefinitionSymbol)}
+        self.builtin = {n: f for n, f in builtin_files().items() if n not in own}
+        for f in self.builtin.values():
+            self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
         self._modules: dict[str, ModuleInfo] | None = None
         self._interfaces: dict[str, InterfaceInfo] = {}
         self._module_errors: dict[str, str] = {}
@@ -273,6 +280,11 @@ class SvLibrary:
     @classmethod
     def from_filelist(cls, path: Path) -> SvLibrary:
         return cls(Filelist.read(path))
+
+    @classmethod
+    def load(cls, base: Path, filelist: str) -> SvLibrary:
+        """The modules of a design ("" for none but the built-in parts)."""
+        return cls(Filelist.read(base / filelist) if filelist else Filelist())
 
     # -- compilation helpers -------------------------------------------------
 
