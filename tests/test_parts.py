@@ -129,7 +129,7 @@ def _draw(p: Paths) -> None:
                       for i, n in enumerate(("a", "b", "clk", "rst_n")))
     y = d.set(d.copy(900, 0, name="new_output"), name="y")
     g1, g2 = d.copy(300, 0, module="grtl_and"), d.copy(300, 100, module="grtl_and")
-    o, r = d.copy(500, 50, module="grtl_or"), d.copy(700, 50, module="grtl_dffr")
+    o, r = d.copy(500, 50, module="grtl_or"), d.copy(700, 50, module="grtl_dff_arn")
     for s, t in ((a, d.pin(g1, "a")), (b, d.pin(g1, "b")), (b, d.pin(g2, "a")), (d.pin(r, "q"), d.pin(g2, "b")),
                  (d.pin(g1, "y"), d.pin(o, "a")), (d.pin(g2, "y"), d.pin(o, "b")), (d.pin(o, "y"), d.pin(r, "d")),
                  (clk, d.pin(r, "clk")), (rst, d.pin(r, "rst_n")), (d.pin(r, "q"), y)):
@@ -140,11 +140,11 @@ def _draw(p: Paths) -> None:
 def test_draw_with_built_in_parts_only(new: Paths) -> None:
     _draw(new)
     log = _generate(new)
-    assert "update: my_top.drawio: named u_and, u_and2, u_or, u_dffr" in log
+    assert "update: my_top.drawio: named u_and, u_and2, u_or, u_dff_arn" in log
     sv = (new.base / "gen" / "my_top.sv").read_text()
-    assert "grtl_and u_and (" in sv and "grtl_and u_and2 (" in sv and "grtl_dffr u_dffr (" in sv
+    assert "grtl_and u_and (" in sv and "grtl_and u_and2 (" in sv and "grtl_dff_arn u_dff_arn (" in sv
     fl = (new.base / "gen" / "my_top.f").read_text().splitlines()[1:]
-    assert fl == ["grtl_parts/grtl_and.sv", "grtl_parts/grtl_dffr.sv", "grtl_parts/grtl_or.sv", "my_top.sv"]
+    assert fl == ["grtl_parts/grtl_and.sv", "grtl_parts/grtl_dff_arn.sv", "grtl_parts/grtl_or.sv", "my_top.sv"]
     assert "filelist" not in new.yaml.read_text()
     run_check(new.yaml, new.base / "gen", _quiet)
     # YAML -> diagram -> YAML, with the symbols
@@ -178,8 +178,8 @@ def test_built_in_parts_do_what_they_say(tmp_path: Path) -> None:
     lines += ["  grtl_not #(.W(2)) u6 (.a(a), .y(y[6]));",
               "  grtl_mux2 #(.W(2)) u7 (.d0(a), .d1(b), .sel(s), .y(y[7]));",
               "  logic clk = 0, rst_n = 0, en = 0; logic [1:0] d, q0, q1, q2;",
-              "  grtl_dff #(.W(2)) r0 (.clk, .d, .q(q0)); grtl_dffr #(.W(2)) r1 (.clk, .rst_n, .d, .q(q1));",
-              "  grtl_dffre #(.W(2)) r2 (.clk, .rst_n, .en, .d, .q(q2));",
+              "  grtl_dff #(.W(2)) r0 (.clk, .d, .q(q0)); grtl_dff_arn #(.W(2)) r1 (.clk, .rst_n, .d, .q(q1));",
+              "  grtl_dff_arne #(.W(2)) r2 (.clk, .rst_n, .en, .d, .q(q2));",
               "  task tick; #1 clk = 1; #1 clk = 0; endtask",
               "  initial begin for (int k = 0; k < 32; k++) begin {s, a, b} = k[4:0]; #1;"]
     lines += [f"    if (y[{i}] !== 2'({e})) bad++;" for i, e in enumerate(expect.values())]

@@ -135,7 +135,12 @@ draw.io 標準の Logic Gates は絵だけなので使わない（線をつな�
 | `grtl_and` `grtl_or` `grtl_xor` `grtl_nand` `grtl_nor` `grtl_xnor` | 2 入力（`a`, `b` → `y`） |
 | `grtl_not` | 反転（`a` → `y`） |
 | `grtl_mux2` | `sel` が 1 なら `d1`、0 なら `d0` |
-| `grtl_dff` / `grtl_dffr` / `grtl_dffre` | レジスタ／非同期リセット（`rst_n`、値は 0）付き／さらにイネーブル（`en`）付き |
+| `grtl_dff` | レジスタ（リセット無し） |
+| `grtl_dff_arn` | レジスタ、非同期・負論理リセット（`rst_n`、値は 0） |
+| `grtl_dff_arne` | 同上、イネーブル（`en`）付き |
+
+FF の名前は `grtl_dff_` に続けて、リセットの方式（`a` 非同期 / `s` 同期）、`r`、負論理なら `n`、イネーブル付きなら `e`。
+今あるのは上の3つで、`parts/` に SV を足せば増やせる。
 
 どれも幅のパラメータ `W`（既定 1）を持つ。SV は同梱していて、使ったものだけが `gen/grtl_parts/` に出て `gen/<top>.f` に載る。
 ファイルリストに同じ名前のモジュールがあれば、そちらを使う。汎用部品だけの設計なら `filelist` は要らない。

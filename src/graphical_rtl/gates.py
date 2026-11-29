@@ -70,7 +70,7 @@ GATES: dict[str, Symbol] = {
 }
 # The order in which they are offered (any others follow).
 ORDER = ("grtl_and", "grtl_or", "grtl_not", "grtl_nand", "grtl_nor", "grtl_xor", "grtl_xnor",
-         "grtl_mux2", "grtl_dff", "grtl_dffr", "grtl_dffre")
+         "grtl_mux2", "grtl_dff", "grtl_dff_arn", "grtl_dff_arne")
 
 
 def builtin_files() -> dict[str, Path]:
