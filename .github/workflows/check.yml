@@ -1,0 +1,32 @@
+# Checks for every push / pull request:
+#   make check      YAML valid, diagram and library in step, SV compiles, Verilator lint
+#   make test       round trip, equivalence with the golden top, testbench
+#   make typecheck  pyright
+# On pull requests, also a review diagram of what changed (artifact "review").
+name: check
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+      - run: uv sync
+      - run: make check
+      - run: make test
+      - run: make typecheck
+      - name: Review diagram (pull requests)
+        if: github.event_name == 'pull_request'
+        run: uv run grtl diff examples/vpipe/vpipe_top.yaml --rev origin/${{ github.base_ref }} -o gen
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: review
+          path: gen/*.diff.drawio

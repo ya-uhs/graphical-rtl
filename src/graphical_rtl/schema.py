@@ -115,12 +115,49 @@ InstanceNode = BlockNode | LogicNode
 NODE_KINDS: tuple[str, ...] = ("block", "logic")
 
 
+class SvStyle(_Model):
+    """How the generated SV is written (never what it means)."""
+
+    # Name of the net an instance output drives: {inst} and {port} are replaced.
+    net_name: str = "{inst}__{port}"
+    indent: int = Field(default=2, ge=1, le=8)
+    # Line up declarations and connections in columns.
+    align: bool = True
+    # Instance parameters on one line, #(.W(1)), or one per line.
+    params: Literal["inline", "multiline"] = "inline"
+    # Put `default_nettype none before the module (and restore wire after it).
+    default_nettype_none: bool = False
+    # Comment lines at the top of the file; {top} and {source} are replaced.
+    header: list[str] = Field(default_factory=list[str])
+
+    @field_validator("net_name")
+    @classmethod
+    def _check_net_name(cls, v: str) -> str:
+        if "{inst}" not in v or "{port}" not in v:
+            raise ValueError("net_name must contain {inst} and {port}")
+        try:
+            sample = v.format(inst="u_a", port="b")
+        except (KeyError, IndexError, ValueError) as e:
+            raise ValueError(f"net_name: {e}") from e
+        if not is_ident(sample):
+            raise ValueError(f"net_name gives '{sample}', which is not an SV identifier")
+        return v
+
+    def net(self, inst: str, port: str) -> str:
+        return self.net_name.format(inst=inst, port=port)
+
+
+SV_FIELDS: tuple[str, ...] = tuple(SvStyle.model_fields)
+
+
 class Design(_Model):
     top: str
     # File list of the lower-level modules (relative to the YAML file).
     filelist: str
     # Module name globs offered as logic nodes in the generated shape library.
     logic_modules: list[str] = Field(default_factory=list[str])
+    # How the generated SV is formatted.
+    sv: SvStyle = Field(default_factory=SvStyle)
     parameters: dict[str, int] = Field(default_factory=dict[str, int])
     ports: dict[str, TopPort] = Field(default_factory=dict[str, TopPort])
     nodes: dict[str, Node] = Field(default_factory=dict[str, Node])
@@ -313,6 +350,7 @@ def design_to_data(d: Design) -> dict[str, object]:
     out: dict[str, object] = {"top": d.top, "filelist": d.filelist}
     if d.logic_modules:
         out["logic_modules"] = list(d.logic_modules)
+    out["sv"] = d.sv.model_dump()
     if d.parameters:
         out["parameters"] = dict(d.parameters)
     ports: dict[str, object] = {}

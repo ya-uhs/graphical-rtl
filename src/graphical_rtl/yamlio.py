@@ -41,11 +41,18 @@ def load(path: Path) -> Any:
 
 
 def load_design(path: Path) -> Design:
-    data = load(path)
+    return load_design_text(path.read_text(), str(path))
+
+
+def load_design_text(text: str, name: str) -> Design:
+    try:
+        data = _yaml().load(text)
+    except Exception as e:
+        raise YamlError(f"{name}: {e}") from e
     try:
         return Design.model_validate(_plain(data))
     except Exception as e:
-        raise YamlError(f"{path}: {e}") from e
+        raise YamlError(f"{name}: {e}") from e
 
 
 def load_layout(path: Path) -> Layout:

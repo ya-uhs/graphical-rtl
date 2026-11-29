@@ -130,6 +130,9 @@ STYLE = {
     "exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
     "startArrow=none;endArrow=block;endFill=1;endSize=4;",
     "wire_bus": "strokeWidth=2;",
+    # SV interface: a wide two-headed wire (signals flow both ways)
+    "wire_if": "strokeWidth=4;startArrow=none;endArrow=none;",
+    "pin_if": "fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;",
     "wire_inv": "endArrow=oval;endFill=0;endSize=8;",
 }
 
@@ -154,6 +157,8 @@ def merge_style(*parts: str) -> str:
 INVERT_MARK = "oval"
 # Style key on automatically routed wires: fingerprint of their bends.
 ROUTE_TAG = "grtlRoute"
+# Title box attribute: which YAML version the diagram was exported from.
+STAMP_ATTR = "grtl_base"
 
 # ---------------------------------------------------------------------------
 # File-level helpers
@@ -321,3 +326,17 @@ def read_cells(model: ET.Element) -> list[Cell]:
 
 def split_list(text: str) -> list[str]:
     return [t for t in re.split(r"[\s,]+", text.strip()) if t]
+
+
+def read_stamp(text: str) -> str | None:
+    """The export stamp of a .drawio file (None if absent or unreadable)."""
+    try:
+        pages = read_pages(text)
+        if not pages:
+            return None
+        for c in read_cells(page_model(pages[0])):
+            if c.grtl == "design":
+                return c.attrs.get(STAMP_ATTR) or None
+    except (ET.ParseError, ValueError):
+        return None
+    return None

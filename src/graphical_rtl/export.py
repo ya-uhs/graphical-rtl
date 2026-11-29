@@ -8,6 +8,8 @@ layered arrangement (people are expected to move them afterwards).
 from __future__ import annotations
 
 import fnmatch
+import hashlib
+import json
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import cast
@@ -20,6 +22,7 @@ from .drawio import (
     PITCH,
     PORT_H,
     ROUTE_TAG,
+    STAMP_ATTR,
     STYLE,
     Box,
     add_object,
@@ -35,7 +38,21 @@ from .drawio import (
     title_size,
     to_text,
 )
-from .schema import RULE_FIELDS, XY, Const, Layout, LayoutRules, PinRef, PortRef, num
+from .schema import (
+    RULE_FIELDS,
+    SV_FIELDS,
+    XY,
+    Const,
+    Design,
+    Layout,
+    LayoutRules,
+    PinRef,
+    PortRef,
+    SvStyle,
+    design_to_data,
+    layout_to_data,
+    num,
+)
 
 PORT_GAP = 60
 LABEL_GAP = 10  # between a net label and its pin
@@ -346,6 +363,10 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         attrs[f"param_{k}"] = str(v)
         label += f"<br>{k} = %param_{k}%"
     attrs.update(rule_attrs(lay.rules))
+    attrs.update(sv_attrs(d.sv))
+    # Which version of the YAML this diagram was made from (see sync: a copy of an
+    # older diagram, still open in draw.io, must not overwrite newer YAML).
+    attrs[STAMP_ATTR] = version_stamp(d, lay)
     add_object(root, "grtl:design", label, attrs, STYLE["design"], "1", geo.title)
 
     # -- ports -----------------------------------------------------------------
@@ -397,7 +418,9 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         if sink in geo.labels and labelled[sink][1]:
             target = f"label:{sink}"
         style = STYLE["wire"]
-        if res.sink_type(sink).width > 1:
+        if res.sink_type(sink).iface is not None:
+            style = merge_style(style, STYLE["wire_if"])
+        elif res.sink_type(sink).width > 1:
             style = merge_style(style, STYLE["wire_bus"])
         if src.invert:
             style = merge_style(style, STYLE["wire_inv"])
@@ -438,6 +461,8 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
         index[pi.direction] = i + 1
         x = -PIN / 2 if pi.direction == "input" else box.w - PIN / 2
         style = STYLE["pin_in" if pi.direction == "input" else "pin_out"]
+        if pi.iface is not None:
+            style = merge_style(style, STYLE["pin_if"])
         if pi.name in unused:
             style = merge_style(style, STYLE["pin_unused"])
         o = add_object(root, f"pin:{iname}.{pi.name}", "%port%",
@@ -546,3 +571,24 @@ def _colored(style: str, color: str | None, font: bool = False) -> str:
     if color is None:
         return style
     return merge_style(style, f"strokeColor={color};" + (f"fontColor={color};" if font else ""))
+
+
+def version_stamp(design: Design, layout: Layout) -> str:
+    """Fingerprint of the YAML content a diagram is exported from."""
+    data = json.dumps([design_to_data(design), layout_to_data(layout)], sort_keys=True)
+    return hashlib.sha1(data.encode()).hexdigest()[:12]
+
+
+def sv_attrs(style: SvStyle) -> dict[str, str]:
+    """SV formatting settings as attributes of the title box (kept through draw.io)."""
+    out: dict[str, str] = {}
+    for k in SV_FIELDS:
+        v: object = getattr(style, k)
+        if isinstance(v, list):
+            text = "\n".join(str(x) for x in cast(list[object], v))
+        elif isinstance(v, bool):
+            text = "true" if v else "false"
+        else:
+            text = str(v)
+        out[f"sv_{k}"] = text
+    return out

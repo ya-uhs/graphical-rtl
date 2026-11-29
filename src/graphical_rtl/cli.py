@@ -1,4 +1,4 @@
-"""Command line: grtl generate | import | export | check | library | watch."""
+"""Command line: grtl generate | import | export | diff | check | library | watch."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from .check import DesignError
-from .sync import ERRORS, Paths, force, resolve_yaml, run_generate, write_library
+from .sync import ERRORS, Paths, force, run_check, run_diff, run_generate, write_library
 
 
 def _log(msg: str) -> None:
@@ -40,10 +40,14 @@ def cmd_export(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_diff(a: argparse.Namespace) -> int:
+    run_diff(Path(a.design), Path(a.out), _log, rev=a.rev,
+             base=Path(a.base) if a.base else None, png=bool(a.png))
+    return 0
+
+
 def cmd_check(a: argparse.Namespace) -> int:
-    p = Paths.for_design(Path(a.design))
-    res, _ = resolve_yaml(p)
-    _log(f"{p.yaml}: ok ({len(res.design.nodes)} nodes, {len(res.sinks)} wires)")
+    run_check(Path(a.design), Path(a.out), _log)
     return 0
 
 
@@ -100,8 +104,18 @@ def main(argv: list[str] | None = None) -> int:
                    help="place everything again by the rules (keeps rules and decorations)")
     e.set_defaults(fn=cmd_export)
 
-    c = sub.add_parser("check", help="validate the YAML against the SV modules")
+    df = sub.add_parser("diff", help="changes since a git revision, with a marked-up diagram")
+    df.add_argument("design")
+    df.add_argument("--rev", default="HEAD", help="git revision to compare with (default: HEAD)")
+    df.add_argument("--base", help="compare with this YAML file instead of git")
+    df.add_argument("-o", "--out", default="gen", help="where to write <top>.diff.drawio")
+    df.add_argument("--png", action="store_true", help="also render <top>.diff.png (draw.io CLI)")
+    df.set_defaults(fn=cmd_diff)
+
+    c = sub.add_parser("check", help="for CI: YAML valid, diagram and library in step, SV compiles "
+                                     "(writes only the generated SV)")
     c.add_argument("design")
+    c.add_argument("-o", "--out", default="gen")
     c.set_defaults(fn=cmd_check)
 
     lb = sub.add_parser("library", help="write <top>.lib.xml, the draw.io shapes for the modules (also done by generate)")

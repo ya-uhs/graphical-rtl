@@ -1,0 +1,92 @@
+# vpipe_core: vpipe with axis_if interface ports. Edit this file or
+# vpipe_core.drawio, then `make generate DESIGN=examples/vpipe_if/vpipe_core.yaml`.
+# An interface port is one pin and one wire; the generated SV declares one
+# interface instance per driving pin (parameters: same-named parameters of the
+# driving instance, else the interface defaults).
+top: vpipe_core
+filelist: vpipe_if.f
+logic_modules: [lg_*]
+parameters:
+  H_ACTIVE: 16
+  V_ACTIVE: 8
+ports:
+  clk: {dir: input}
+  rst_n: {dir: input}
+  # config
+  cfg_tpg_en: {dir: input}
+  cfg_use_tpg: {dir: input}
+  cfg_pattern: {dir: input}
+  cfg_offset: {dir: input}
+  # video in / out (axis_if)
+  s_axis: {dir: input}
+  m_axis: {dir: output, from: u_stats.m_axis}
+  # status
+  stats: {dir: output, from: u_stats.stats}
+nodes:
+  # --- source select (logic nodes) ---
+  u_sel_and:
+    kind: logic
+    module: lg_and2
+    params: {W: 1}
+    connect:
+      a: cfg_use_tpg
+      b: cfg_tpg_en
+  u_sel_reg:
+    kind: logic
+    module: lg_reg
+    params: {W: 1}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      d: u_sel_and.y
+  # --- pattern generator ---
+  u_tpg:
+    kind: block
+    module: tpg_if
+    params: {H_ACTIVE: H_ACTIVE, V_ACTIVE: V_ACTIVE}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      enable: cfg_tpg_en
+      pattern_sel: cfg_pattern
+  # --- input select ---
+  u_mux:
+    kind: block
+    module: axis_mux2_if
+    connect:
+      sel: u_sel_reg.q
+      s0_axis: s_axis
+      s1_axis: u_tpg.m_axis
+  # --- processing ---
+  u_bright:
+    kind: block
+    module: bright_adj_if
+    connect:
+      clk: clk
+      rst_n: rst_n
+      offset: cfg_offset
+      s_axis: u_mux.m_axis
+  # --- output register ---
+  u_oreg:
+    kind: block
+    module: axis_reg_if
+    connect:
+      clk: clk
+      rst_n: rst_n
+      s_axis: u_bright.m_axis
+  # --- in-line monitor (pass-through) ---
+  u_stats:
+    kind: block
+    module: axis_stats_if
+    params: {V_ACTIVE: V_ACTIVE}
+    connect:
+      clk: clk
+      rst_n: rst_n
+      s_axis: u_oreg.m_axis
+sv:
+  net_name: '{inst}__{port}'
+  indent: 2
+  align: true
+  params: inline
+  default_nettype_none: false
+  header: []

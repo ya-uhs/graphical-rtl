@@ -57,6 +57,34 @@ nodes:
 - 型を決められない外部ポート（接続先のピンの型がばらばら → `type` を書く）
 - トップのパラメータで幅が変わるポート（MVP では未対応）
 - インスタンス名・ポート名・生成するネット名（`<inst>__<port>`）の衝突、YAML のキー重複、未知のフィールド
+- SV interface の誤用（[下記](#sv-interface-ポート)）
+
+## SV interface ポート
+
+下位モジュールが `axis_if.slave s_axis` のような interface ポートを持つ場合、そのポートは**1本のピン・1本の線**として扱う（例：`examples/vpipe_if/`）。
+
+```yaml
+ports:
+  s_axis: {dir: input}                       # 型は接続先のピンから決まる（axis_if.slave）
+  m_axis: {dir: output, from: u_stats.m_axis}
+nodes:
+  u_mux:
+    kind: block
+    module: axis_mux2_if
+    connect:
+      s0_axis: s_axis            # interface 同士も普通の線と同じ書き方
+      s1_axis: u_tpg.m_axis
+```
+
+- **ピンの向き**：modport のビット数で決める。出力の多い modport（master 側：データを出して ready を受ける）は右の出力ピン、それ以外は左の入力ピン。YAML の `connect` に書くのは入力ピン側
+- **生成される SV**：外部ポートは方向なしで `axis_if.slave s_axis` と宣言。インスタンス間は駆動側ごとに interface インスタンス `axis_if #(.DW(24)) u_mux__m_axis ();` を1つ宣言して両側をつなぐ。外部出力へそのまま出る場合はポートに直接つなぐ
+- **interface のパラメータ**：駆動側インスタンスに同じ名前のパラメータがあればその値（例 `axis_mux2_if #(.DW(..))` の `DW`）、なければ interface の既定値。受け側に同じ名前のパラメータがあって値が違えばエラー
+- **検査**：
+  - interface と信号、別の interface 同士、定数、反転（`~`）はつなげない
+  - modport の組み合わせ：interface の各信号を駆動するのがちょうど1か所であること（master→slave は可。1つの master から2つの slave へ分岐すると tready が2か所から駆動されるのでエラー）。外部ポートは「外側から駆動される」として数える
+  - interface の外部入力をそのまま外部出力に出すこと
+- **対応しないもの**：modport のない interface ポート、generic interface（`interface p`）、interface ポートの配列、inout を含む modport、interface の中の1本だけを取り出す接続
+- FPGA の最上位のように信号のポートが必要な所では、手書きのラッパーで包む（`examples/vpipe_if/rtl/shell/vpipe_top.sv`）
 
 ## 生成される SV
 
@@ -64,6 +92,23 @@ nodes:
 - インスタンス間は `logic <type> <inst>__<port>;` を宣言して接続。インスタンスの出力がそのまま外部出力に出る場合は、ポートに直接つなぐ
 - `assign` は、外部出力を定数・反転・入力ポートで駆動するときだけ
 - 生成後に pyslang でコンパイルし、警告・エラーが1つでもあれば失敗にする
+- 同じ場所にファイルリスト `<top>.f` も出す。下位（設計の `filelist` を展開したもの、`+incdir+`/`+define+` を含む）と生成した `<top>.sv` を、リスト自身からの相対パスで並べる。どのシミュレータ・合成ツールでも `-f gen/<top>.f` で読める
+
+### 書き方の設定（`sv:`）
+
+`<top>.yaml` の `sv:` で、生成する SV の書き方を変えられる（意味は変わらない）。draw.io ではタイトル枠の `sv_*` 属性に入り、往復しても消えない。
+
+```yaml
+sv:
+  net_name: '{inst}__{port}'   # インスタンス出力のネット名。{inst} と {port} を必ず含む
+  indent: 2                    # インデント幅
+  align: true                  # 宣言・接続を列で揃える（false なら .a(x) と詰める）
+  params: inline               # inline: #(.W(1)) / multiline: 1行に1つ
+  default_nettype_none: false  # true: `default_nettype none で囲む
+  header: ['Copyright (c) ...', 'Top: {top}']   # 先頭のコメント行（{top} {source} を置換）
+```
+
+ネット名が他の名前やキーワードとぶつかる場合、別々のピンが同じネット名になる場合はエラー。
 
 ## draw.io での編集
 
@@ -134,5 +179,34 @@ rules:
 | 両方 / 記録なし | 図を読み込んで YAML と比較。同じなら記録だけ更新、違えばエラーで止める |
 
 そのあと SV を生成して pyslang で検査する。`make lint` / `make sim` は設計ディレクトリの Makefile（Verilator）を呼ぶ。
+
+### 古い図での上書きを防ぐ
+
+export は図のタイトル枠に「どの YAML から作ったか」の印（`grtl_base`）を書き、同期の記録にも残す。
+YAML 側の変更で図が作り直された後に、draw.io で開いたままだった古い図が保存されると、印が合わないので import せずに止まり、
+import したら元に戻ってしまう YAML 側の変更を一覧で示す。draw.io で図を開き直して編集し直すか、図の方を採用するなら `grtl import <top>.drawio`。
+
+## レビュー（`make diff`）
+
+`make diff`（既定は `REV=HEAD`、例 `make diff REV=origin/main`）で、その版からの接続の変更を一覧表示し、
+変更を色付けした図 `gen/<top>.diff.drawio`（draw.io CLI があれば `.png` も）を書く。
+
+```
+~ parameter H_ACTIVE: 16 -> 32
++ node u_and_en: logic lg_and2 #(W=1)
+~ wire u_sel_and.a: cfg_use_tpg -> u_and_en.y
+~ wire u_mux.sel: u_sel_reg.q -> ~u_sel_reg.q
+```
+
+図では、追加したブロック・ポート・線が緑、変更がオレンジ（パラメータの変更はタイトル枠）、外した・つなぎ替えた元の線が赤の破線（終点に ×）。
+削除したブロック・ポートは凡例の枠に列挙する。比べるのは接続だけで、配置の変更は含めない。git を使わずにファイル同士を比べるなら
+`uv run grtl diff <top>.yaml --base old.yaml`。
+
+## CI（`make check`）
+
+`make check` はファイルを書き換えずに（生成 SV だけは書く）次を確かめ、1つでも問題があれば失敗する：
+YAML が正しい、図と YAML が一致している（`make generate` 忘れ）、図形ライブラリが最新、生成 SV が pyslang で警告なし、Verilator lint 警告なし。
+`.github/workflows/check.yml` は push / プルリクエストごとに `make check` / `make test` / `make typecheck` を回し、
+プルリクエストでは変更の図（`*.diff.drawio`）を成果物として残す。
 
 `make watch` は `entr` → `inotifywait` → Python のポーリング（`grtl watch`）の順に使えるものを使う。

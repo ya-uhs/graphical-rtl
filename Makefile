@@ -5,11 +5,14 @@
 #   make watch      generate + lint whenever the diagram or the YAML is saved
 #   make tidy       generate, then rebuild the diagram from the YAML (re-route wires; reopen it in draw.io)
 #   make relayout   like tidy, but also place every shape again by the layout rules
+#   make diff       changes since REV (default HEAD): list + gen/<top>.diff.drawio/.png for review
+#   make check      for CI: YAML valid, diagram/library in step, SV compiles, Verilator lint
 #   make library    draw.io shape library from the SV modules (<top>.lib.xml)
 #   make test / typecheck
 DESIGN ?= examples/vpipe/vpipe_top.yaml
 GEN    ?= gen
 GRTL   ?= uv run grtl
+REV    ?= HEAD
 
 TOP    := $(patsubst %.yaml,%,$(notdir $(DESIGN)))
 DIR    := $(patsubst %/,%,$(dir $(DESIGN)))
@@ -34,6 +37,13 @@ tidy: generate
 relayout: generate
 	$(GRTL) export --relayout $(DESIGN)
 
+diff:
+	$(GRTL) diff $(DESIGN) --rev $(REV) -o $(GEN) --png
+
+check:
+	$(GRTL) check $(DESIGN) -o $(GEN)
+	$(MAKE) --no-print-directory lint
+
 watch:
 	@if command -v entr >/dev/null 2>&1; then \
 	  while true; do ls $(WATCH) 2>/dev/null | entr -d -n sh -c '$(MAKE) --no-print-directory generate lint'; done; \
@@ -55,4 +65,4 @@ clean:
 	rm -rf $(GEN)
 	$(MAKE) -C $(DIR) clean
 
-.PHONY: generate lint sim library tidy relayout watch test typecheck clean
+.PHONY: generate lint sim library tidy relayout diff check watch test typecheck clean

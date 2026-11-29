@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from graphical_rtl.cli import main
-from graphical_rtl.sync import Paths, SyncError, run_generate, sync
+from graphical_rtl.sync import Paths, SyncError, do_export, run_check, run_generate, sync
 
 
 def _quiet(_m: str) -> None:
@@ -119,3 +119,63 @@ def test_cli_reports_errors(workdir: Path, capsys: pytest.CaptureFixture[str]) -
     assert main(["generate", str(p.yaml), "-o", str(workdir / "gen")]) == 1
     err = capsys.readouterr().err
     assert "u_oreg: module 'axis_regx' is not in the file list" in err
+
+
+def test_stale_diagram_is_refused(workdir: Path) -> None:
+    """A diagram left open in draw.io must not undo a newer YAML change."""
+    p = Paths.for_design(workdir / "vpipe_top.yaml")
+    sync(p, _quiet)
+    open_in_drawio = p.drawio.read_text()  # what draw.io still has open
+    # The YAML is changed (e.g. by AI) and the diagram is rebuilt.
+    p.yaml.write_text(p.yaml.read_text().replace("d: u_sel_and.y", "d: ~u_sel_and.y"))
+    assert sync(p, _quiet) == "export"
+    # The person moves a block in the old copy and saves it over the new diagram.
+    p.drawio.write_text(open_in_drawio)
+    _move_block(p.drawio, "u_mux", 40)
+    yaml_text = p.yaml.read_text()
+    with pytest.raises(SyncError, match="older copy") as ei:
+        sync(p, _quiet)
+    assert "~ wire u_sel_reg.d: u_sel_and.y -> ~u_sel_and.y" in str(ei.value)
+    assert p.yaml.read_text() == yaml_text  # nothing written
+    # Normal edits of the current diagram keep working.
+    do_export(p, _quiet)
+    p.state.unlink()
+    sync(p, _quiet)
+    _move_block(p.drawio, "u_mux", 40)
+    assert sync(p, _quiet) == "import"
+    _move_block(p.drawio, "u_mux", 40)
+    assert sync(p, _quiet) == "import"
+
+
+def test_check_for_ci(workdir: Path) -> None:
+    p = Paths.for_design(workdir / "vpipe_top.yaml")
+    run_generate(p.yaml, workdir / "gen", _quiet)
+    run_check(p.yaml, workdir / "gen", _quiet)  # all in step
+    before = {f: f.read_text() for f in (p.yaml, p.layout, p.drawio)}
+    # The YAML was edited but `make generate` was not run.
+    p.yaml.write_text(p.yaml.read_text().replace("sel: u_sel_reg.q", "sel: ~u_sel_reg.q"))
+    (workdir / "vpipe_top.lib.xml").unlink()
+    with pytest.raises(SyncError) as ei:
+        run_check(p.yaml, workdir / "gen", _quiet)
+    msg = str(ei.value)
+    assert "not in step" in msg and "lib.xml is out of date" in msg
+    assert p.layout.read_text() == before[p.layout] and p.drawio.read_text() == before[p.drawio]
+
+
+def test_library_compared_by_content() -> None:
+    """zlib builds differ (macOS vs Linux): the same shapes may deflate differently."""
+    import base64
+    import zlib
+
+    from graphical_rtl.drawio import compress
+    from graphical_rtl.library import same_library
+
+    xml = "<mxGraphModel><root><mxCell id='0'/></root></mxGraphModel>"
+    raw = base64.b64decode(compress(xml))
+    other = zlib.compressobj(0, zlib.DEFLATED, -15)  # stored: bytes always differ
+    q = zlib.decompress(raw, -15)
+    alt = base64.b64encode(other.compress(q) + other.flush()).decode("ascii")
+    a = '<mxlibrary>[{"xml": "%s", "w": 1}]</mxlibrary>\n' % compress(xml)
+    b = '<mxlibrary>[{"xml": "%s", "w": 1}]</mxlibrary>\n' % alt
+    assert a != b and same_library(a, b)
+    assert not same_library(a, a.replace('"w": 1', '"w": 2'))

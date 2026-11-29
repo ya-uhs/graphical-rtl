@@ -11,7 +11,10 @@ import pytest
 from pyslang import ast, syntax
 
 from graphical_rtl.check import Resolved, resolve
+from graphical_rtl.export import export_drawio
 from graphical_rtl.generate import generate_sv
+from graphical_rtl.importer import import_drawio
+from graphical_rtl.schema import Layout, SvStyle
 from graphical_rtl.svlib import (
     Filelist,
     SvLibrary,
@@ -141,3 +144,37 @@ def test_assign_only_where_needed(resolved: Resolved, lib: SvLibrary, tmp_path: 
     assert "~u_sel_reg__q" in sv
     assert ".b (~cfg_tpg_en)" in sv
     assert re.search(r"assign dbg_thru\s+= cfg_use_tpg;", sv)
+
+
+def test_sv_style(resolved: Resolved, lib: SvLibrary, tmp_path: Path) -> None:
+    """Formatting options change the text, never the meaning."""
+    d = resolved.design.model_copy(deep=True)
+    d.sv = SvStyle(net_name="w_{inst}_{port}", indent=4, align=False, params="multiline",
+                   default_nettype_none=True, header=["Copyright (c) Example", "Top: {top}"])
+    sv = generate_sv(resolve(d, lib), "vpipe_top.yaml")
+    out = tmp_path / "vpipe_top.sv"
+    out.write_text(sv)
+    assert sv.startswith("// Copyright (c) Example\n// Top: vpipe_top\n")
+    assert "`default_nettype none" in sv and sv.rstrip().endswith("`default_nettype wire")
+    assert "    logic [23:0] w_u_tpg_m_axis_tdata;" in sv
+    assert "    tpg #(\n        .H_ACTIVE (H_ACTIVE),\n" not in sv  # align: false
+    assert "    tpg #(\n        .H_ACTIVE(H_ACTIVE),\n        .V_ACTIVE(V_ACTIVE)\n    ) u_tpg (" in sv
+    assert lib.check_top(sv, str(out), "vpipe_top") == []
+    assert netlist(out, "vpipe_top") == netlist(VPIPE / "rtl" / "golden" / "vpipe_top.sv", "vpipe_top")
+    if shutil.which("verilator"):
+        r = subprocess.run(["make", "-C", str(VPIPE), "lint", f"TOP_SV={out}"],
+                           capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0 and "%Warning" not in r.stdout + r.stderr, r.stdout + r.stderr
+
+
+def test_sv_style_checks() -> None:
+    for bad in ("{inst}_net", "1{inst}{port}", "{inst}{port}{x}"):
+        with pytest.raises(ValueError):
+            SvStyle(net_name=bad)
+
+
+def test_sv_style_kept_through_drawio(resolved: Resolved, lib: SvLibrary) -> None:
+    d = resolved.design.model_copy(deep=True)
+    d.sv = SvStyle(indent=3, params="multiline", header=["line 1", "line 2"])
+    text, _ = export_drawio(resolve(d, lib), Layout())
+    assert import_drawio(text, VPIPE, lib).design.sv == d.sv

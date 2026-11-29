@@ -3,6 +3,14 @@
 top: vpipe_top
 filelist: vpipe.f
 logic_modules: [lg_*]
+# How the generated SV is written (never what it means). See docs/usage.md.
+sv:
+  net_name: '{inst}__{port}'
+  indent: 2
+  align: true
+  params: inline
+  default_nettype_none: false
+  header: []
 parameters:
   H_ACTIVE: 16
   V_ACTIVE: 8

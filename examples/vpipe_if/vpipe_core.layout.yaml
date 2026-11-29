@@ -1,0 +1,31 @@
+# Layout of the .drawio diagram (positions, wire bends, decorations).
+# Written by graphical-rtl; usually edited through draw.io.
+# rules: how export draws the diagram. Edit freely, then `make generate`
+# (`make relayout` to place everything again). See docs/usage.md.
+rules:
+  net_labels: []
+  port_order: pin
+  column_gap: 200
+  row_gap: 80
+  bend_cost: 40
+  cross_cost: 120
+  colors: {}
+title: {x: 60, y: -160}
+nodes:
+  u_sel_and: {x: 300, y: 120}
+  u_sel_reg: {x: 850, y: 80}
+  u_tpg: {x: 300, y: 290}
+  u_mux: {x: 1170, y: 80}
+  u_bright: {x: 1530, y: 20}
+  u_oreg: {x: 1890, y: -20}
+  u_stats: {x: 2250, y: -60}
+ports:
+  clk: {x: 60, y: -18}
+  rst_n: {x: 60, y: 2}
+  cfg_tpg_en: {x: 60, y: 182}
+  cfg_use_tpg: {x: 60, y: 162}
+  cfg_pattern: {x: 60, y: 392}
+  cfg_offset: {x: 60, y: 102}
+  s_axis: {x: 60, y: 142}
+  m_axis: {x: 2600, y: -18}
+  stats: {x: 2600, y: 2}

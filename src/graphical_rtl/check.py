@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from .schema import (
     PARAM_VALUE_RE,
+    SV_KEYWORDS,
     Const,
     Design,
     PinRef,
@@ -21,7 +22,7 @@ from .schema import (
     parse_source,
     sink_of,
 )
-from .svlib import InstSpec, ModuleInfo, PortInfo, SvLibrary
+from .svlib import Direction, IfaceRef, InstSpec, ModuleInfo, PortInfo, SvLibrary
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,9 @@ class Resolved:
     sinks: dict[str, Source]
     # driver key ("u_x.y" or "port_name") -> sinks it drives, in design order
     fanout: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    # Interface output pins ("u_x.m_axis"): parameters of the interface instance
+    # declared for them in the top (interface parameter -> SV value).
+    iface_params: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
 
     def sink_type(self, sink: str) -> PortInfo:
         inst, _, port = sink.rpartition(".")
@@ -77,9 +81,21 @@ def driver_key(src: Source) -> str | None:
 
 
 def compatible(src: PortInfo, dst: PortInfo) -> bool:
+    if src.iface or dst.iface:
+        return (src.iface is not None and dst.iface is not None
+                and src.iface.interface == dst.iface.interface)
     if src.unpacked or dst.unpacked or src.is_enum or dst.is_enum:
         return src.full_type == dst.full_type
     return src.width == dst.width
+
+
+_FLIP: dict[Direction, Direction] = {"input": "output", "output": "input", "inout": "inout"}
+
+
+def _drivers(ref: IfaceRef, outside: bool) -> set[str]:
+    """Members an endpoint drives. A top-level port is seen from outside: the
+    module that instantiates the top drives what the port's modport receives."""
+    return {m for m, d in ref.members if (_FLIP[d] if outside else d) == "output"}
 
 
 def _norm_scalar(t: PortInfo) -> str:
@@ -277,6 +293,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if t is not None:
                 port_types[pname] = PortInfo(pname, port.dir, t.type, t.width, t.unpacked, t.is_enum)
             continue
+        # (interface ports always take their type from the pins they are wired to)
         # Infer from the pins the port is wired to.
         if port.dir == "input":
             seen = [pins[s.rpartition(".")[0]][s.rpartition(".")[2]]
@@ -297,8 +314,9 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 f"({', '.join(sorted(kinds))}); give 'type'", f"port:{pname}")
             continue
         t = seen[0]
-        tname = _norm_scalar(t) if not t.unpacked else t.type
-        port_types[pname] = PortInfo(pname, port.dir, tname, t.width, t.unpacked, t.is_enum)
+        tname = _norm_scalar(t) if not (t.unpacked or t.iface) else t.type
+        port_types[pname] = PortInfo(pname, port.dir, tname, t.width, t.unpacked, t.is_enum,
+                                     t.iface)
 
     # -- widths ----------------------------------------------------------------
     for sink, src in sinks.items():
@@ -311,6 +329,9 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             continue
         r = src.ref
         if isinstance(r, Const):
+            if dst.iface is not None:
+                err(f"{sink}: a constant cannot drive the interface {dst.type}", f"wire:{sink}")
+                continue
             if r.width is not None and (dst.is_enum or dst.unpacked):
                 err(f"{sink}: constant {r.text} cannot drive {dst.full_type}", f"wire:{sink}")
             elif r.width is not None and r.width != dst.width:
@@ -323,6 +344,20 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             s = port_types.get(r.port)
         if s is None:
             continue
+        if s.iface is not None or dst.iface is not None:
+            if src.invert:
+                err(f"{sink}: an interface cannot be inverted", f"wire:{sink}")
+            elif s.iface is None or dst.iface is None:
+                sig, ifc = (s, dst) if s.iface is None else (dst, s)
+                err(f"{sink}: cannot connect the interface {ifc.type} to the signal "
+                    f"{sig.full_type} ({src} -> {sink})", f"wire:{sink}")
+            elif s.iface.interface != dst.iface.interface:
+                err(f"{sink}: interface mismatch: {src} is {s.type}, {sink} is {dst.type}",
+                    f"wire:{sink}")
+            elif isinstance(r, PortRef) and not inst:
+                err(f"{sink}: the interface port '{r.port}' cannot be passed straight to "
+                    f"the output port '{pname}'", f"wire:{sink}")
+            continue
         if src.invert and (s.is_enum or s.unpacked):
             err(f"{sink}: cannot invert {s.full_type}", f"wire:{sink}")
         elif not compatible(s, dst):
@@ -330,14 +365,83 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                     else f"{s.full_type} vs {dst.full_type}")
             err(f"{sink}: width mismatch: {src} -> {sink} ({what})", f"wire:{sink}")
 
-    # Net names "<inst>__<port>" must not clash with other names.
+    # -- interfaces: modports and parameters ------------------------------------
+    iface_params: dict[str, dict[str, str]] = {}
+    ifdefs = lib.interfaces
+    for iname, ips in pins.items():
+        for pname, pi in ips.items():
+            if pi.iface is None or pi.direction != "output":
+                continue
+            info = ifdefs.get(pi.iface.interface)
+            if info is None:
+                continue
+            own = elab.params.get(iname, {})
+            iface_params[f"{iname}.{pname}"] = {
+                p.name: own.get(p.name, p.default) for p in info.params if not p.is_type
+            }
+    for key, sinks_of in fanout.items():
+        if "." in key:
+            inst, _, pname = key.partition(".")
+            drv = pins.get(inst, {}).get(pname)
+            outside = False
+        else:
+            drv = port_types.get(key)
+            outside = True
+        if drv is None or drv.iface is None:
+            continue
+        ends: list[tuple[str, IfaceRef, bool]] = [(key, drv.iface, outside)]
+        for sk in sinks_of:
+            st = sinks.get(sk)
+            t = (pins.get(sk.rpartition(".")[0], {}).get(sk.rpartition(".")[2])
+                 if "." in sk else port_types.get(sk))
+            if st is None or t is None or t.iface is None or t.iface.interface != drv.iface.interface:
+                break
+            ends.append((sk, t.iface, "." not in sk))
+        else:
+            count: dict[str, list[str]] = {m: [] for m, _ in drv.iface.members}
+            for name, ref, out in ends:
+                for m in _drivers(ref, out):
+                    count.setdefault(m, []).append(name + (" (outside)" if out else ""))
+            wires = [f"wire:{sk}" for sk in sinks_of]
+            for m, who in count.items():
+                if len(who) > 1:
+                    err(f"{key}: {drv.iface.interface}.{m} is driven by {', '.join(who)} "
+                        "(check the modports)", *wires)
+                elif not who:
+                    err(f"{key}: nothing drives {drv.iface.interface}.{m} "
+                        "(check the modports)", *wires)
+        # interface parameters must agree with same-named parameters of the sinks
+        params = iface_params.get(key)
+        if params:
+            for sk in sinks_of:
+                if "." not in sk:
+                    continue
+                sinst = sk.rpartition(".")[0]
+                theirs = elab.params.get(sinst, {})
+                for pn, v in params.items():
+                    if pn in theirs and theirs[pn] != v:
+                        err(f"{sk}: {drv.iface.interface} has {pn}={v} (from {key}) but "
+                            f"{sinst} has {pn}={theirs[pn]}", f"wire:{sk}")
+
+    # Generated net names (sv.net_name) must not clash with each other or other names.
+    nets: dict[str, str] = {}
     for iname in pins:
-        for pname in pins[iname]:
-            net = f"{iname}__{pname}"
+        for pname, pi in pins[iname].items():
+            if pi.direction != "output":
+                continue
+            net = design.sv.net(iname, pname)
             if net in names:
-                err(f"'{net}' clashes with a generated net name", f"{names[net]}:{net}")
+                err(f"'{net}' clashes with the net name generated for {iname}.{pname} "
+                    f"(sv.net_name: {design.sv.net_name})", f"{names[net]}:{net}")
+            elif net in SV_KEYWORDS:
+                err(f"the net name for {iname}.{pname} is the keyword '{net}'", f"pin:{iname}.{pname}")
+            elif net in nets:
+                err(f"{iname}.{pname} and {nets[net]} both get the net name '{net}' "
+                    f"(sv.net_name: {design.sv.net_name})", f"pin:{iname}.{pname}")
+            else:
+                nets[net] = f"{iname}.{pname}"
 
     if issues:
         raise DesignError(issues)
-    return Resolved(design, mods, pins, port_types, sinks, fanout)
+    return Resolved(design, mods, pins, port_types, sinks, fanout, iface_params)
 

@@ -5,7 +5,8 @@
 
 - 正は YAML：`<top>.yaml`（接続）＋ `<top>.layout.yaml`（座標・折れ点・装飾）
 - `<top>.drawio` は YAML を編集・レビューするための画面
-- 生成物は `gen/<top>.sv`：ネット宣言＋インスタンスだけの素直な SV（階層参照・interface なし、型は下位の元の型名）
+- 生成物は `gen/<top>.sv` と `gen/<top>.f`（下位と生成 SV のファイルリスト）：ネット宣言＋インスタンスだけの素直な SV（階層参照なし、型は下位の元の型名）。書き方は `sv:` で設定できる
+- 下位が SV interface ポートを持つときは、図では1本の線、SV では interface インスタンスでつなぐ（[docs/usage.md](docs/usage.md#sv-interface-ポート)、例 `examples/vpipe_if/`）
 
 ```
             import                     generate
@@ -32,11 +33,14 @@ make watch       # .drawio / .yaml の保存を検知して generate + lint
 make library     # draw.io 図形ライブラリ examples/vpipe/vpipe_top.lib.xml を生成（generate でも更新）
 make tidy        # generate のあと、YAML から図を作り直す（ブロックを動かした後の配線の引き直し）
 make relayout    # generate のあと、レイアウトのルールで全部置き直す（座標を捨てる）
+make diff        # 前の版（REV=HEAD）からの変更を一覧と色付きの図 gen/vpipe_top.diff.drawio/.png で
+make check       # CI 用：図・YAML・ライブラリの一致、生成 SV の検査、lint（ファイルは書き換えない）
 make test        # pytest（往復一致・golden との接続一致・lint・TB を含む）
 make typecheck   # pyright (strict)
 ```
 
-別の設計は `make generate DESIGN=path/to/<top>.yaml`。
+別の設計は `make generate DESIGN=path/to/<top>.yaml`。interface 版の例は
+`make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml`。
 
 ### 作業ループ
 
@@ -45,6 +49,8 @@ make typecheck   # pyright (strict)
 3. `make sim` で動作確認
 
 YAML を直接（または AI に）編集した場合も同じ `make generate` で、図が YAML から作り直される。
+draw.io で開いたままの古い図を保存してしまった場合は、YAML 側の変更を上書きせずに止まる。
+AI の変更は `make diff` で、変わった所を色付けした図で確認できる。
 前回の同期以降に **両方** が変更されていて内容が違うときは、何も書き換えずにエラーで止まる。
 どちらを残すかを `uv run grtl import <top>.drawio`（図を採用）または `uv run grtl export <top>.yaml`（YAML を採用）で選ぶ。
 
@@ -68,12 +74,15 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/generate.py` | YAML → SV |
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
 | `src/graphical_rtl/library.py` | draw.io 図形ライブラリの生成 |
-| `src/graphical_rtl/sync.py` / `cli.py` | ハッシュによる同期方向の判定、`grtl` コマンド |
+| `src/graphical_rtl/route.py` | 図形を避ける配線（A* と引き直し） |
+| `src/graphical_rtl/diff.py` | 版の間の差分と、変更を色付けした図 |
+| `src/graphical_rtl/sync.py` / `cli.py` | ハッシュによる同期方向の判定、古い図の検出、`grtl` コマンド |
 | `examples/vpipe/` | 題材。`vpipe_top.yaml` / `.layout.yaml` / `.drawio` が入力、`rtl/golden/vpipe_top.sv` が正解 |
+| `examples/vpipe_if/` | 同じ回路を `axis_if` の interface ポートで。生成した `vpipe_core` を手書きの `rtl/shell/vpipe_top.sv` で包んで vpipe の TB を流す |
 
 ## MVP の範囲と制限
 
-できること：1階層。ブロック、ロジックノード、外部ポート、定数、反転。新しい図形の単純な自動配置（ブロックは列に並べ、なるべく線がまっすぐになる位置に置く。入力ポートは左端、出力ポートは右端に1列で揃える）、図形を避ける配線（export 時）、ネットラベル（clk などを線の代わりにピン横のラベルで描く）、信号ごとの色。レイアウトのルールは `<top>.layout.yaml` の `rules:` で設定する（[docs/usage.md](docs/usage.md#レイアウトのルール)）。
+できること：1階層。ブロック、ロジックノード、外部ポート、定数、反転、SV interface ポート。新しい図形の単純な自動配置（ブロックは列に並べ、なるべく線がまっすぐになる位置に置く。入力ポートは左端、出力ポートは右端に1列で揃える）、図形を避ける配線（export 時）、ネットラベル（clk などを線の代わりにピン横のラベルで描く）、信号ごとの色。レイアウトのルールは `<top>.layout.yaml` の `rules:` で設定する（[docs/usage.md](docs/usage.md#レイアウトのルール)）。
 
 まだできないこと（スキーマは拡張できる形にしてある）：
 

@@ -18,10 +18,11 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .check import DesignError, resolve
-from .drawio import INVERT_MARK, ROUTE_TAG, Cell, page_model, raw, read_cells, read_pages, split_list
+from .drawio import INVERT_MARK, ROUTE_TAG, STAMP_ATTR, Cell, page_model, raw, read_cells, read_pages, split_list
 from .schema import (
     NODE_KINDS,
     RULE_FIELDS,
+    SV_FIELDS,
     XY,
     BlockNode,
     Design,
@@ -29,6 +30,7 @@ from .schema import (
     Layout,
     LayoutRules,
     LogicNode,
+    SvStyle,
     TopPort,
     WireLayout,
     canon_param_value,
@@ -52,6 +54,8 @@ class Imported:
     layout: Layout
     # Validation result of the imported design (for callers that need it).
     cells: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    # Export stamp on the title box: the YAML version the diagram was made from.
+    stamp: str | None = None
 
 
 @dataclass(frozen=True)
@@ -147,6 +151,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                 continue
             parameters[k[6:]] = pv
     rules = _read_rules(dc, bad)
+    sv_style = _read_sv(dc, bad)
     if lib is None:
         try:
             lib = load_library(base_dir, filelist)
@@ -377,6 +382,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     design = Design(
         top=top,
         filelist=filelist,
+        sv=sv_style,
         logic_modules=split_list(dc.attrs.get("logic_modules", "")),
         parameters=parameters,
         ports=ports,
@@ -442,7 +448,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     if errors:
         seen: set[str] = set()
         raise ImportFailed([m for m in errors if not (m in seen or seen.add(m))])
-    return Imported(design, layout, ref_cells)
+    return Imported(design, layout, ref_cells, dc.attrs.get(STAMP_ATTR) or None)
 
 
 def _read_rules(dc: Cell, bad: Callable[..., None]) -> LayoutRules:
@@ -469,3 +475,23 @@ def _read_rules(dc: Cell, bad: Callable[..., None]) -> LayoutRules:
             field_name = str(err["loc"][0]) if err["loc"] else "?"
             bad(f"rule_{field_name}: {err['msg']}", dc.id)
         return LayoutRules()
+
+
+def _read_sv(dc: Cell, bad: Callable[..., None]) -> SvStyle:
+    """SV formatting from the title box's sv_* attributes (defaults if absent)."""
+    data: dict[str, object] = {}
+    for k in SV_FIELDS:
+        v = dc.attrs.get(f"sv_{k}")
+        if v is None:
+            continue
+        if k == "header":
+            data[k] = [line for line in v.split("\n")] if v else []
+        elif v.strip():
+            data[k] = v.strip()
+    try:
+        return SvStyle.model_validate(data)
+    except ValidationError as e:
+        for err in e.errors():
+            field_name = str(err["loc"][0]) if err["loc"] else "?"
+            bad(f"sv_{field_name}: {err['msg']}", dc.id)
+        return SvStyle()

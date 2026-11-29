@@ -11,12 +11,14 @@ import fnmatch
 import html
 import json
 import xml.etree.ElementTree as ET
+from typing import cast
 
 from .drawio import (
     STYLE,
     Box,
     add_object,
     compress,
+    decompress,
     const_size,
     label_size,
     merge_style,
@@ -90,3 +92,21 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
 
     body = json.dumps(entries, indent=1)
     return f"<mxlibrary>{html.escape(body, quote=False)}</mxlibrary>\n"
+
+
+def same_library(a: str, b: str) -> bool:
+    """Whether two library files hold the same shapes. The shapes are deflated, and
+    zlib builds (macOS vs Linux) produce different bytes for the same input, so the
+    shapes are compared after decompressing them."""
+    if a == b:
+        return True
+    try:
+        return _shapes(a) == _shapes(b)
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def _shapes(text: str) -> list[dict[str, object]]:
+    start, end = text.index("<mxlibrary>") + len("<mxlibrary>"), text.rindex("</mxlibrary>")
+    entries = cast(list[dict[str, object]], json.loads(html.unescape(text[start:end])))
+    return [{**e, "xml": decompress(str(e["xml"]))} for e in entries]

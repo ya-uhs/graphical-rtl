@@ -41,6 +41,8 @@ class PortInfo:
     # Unpacked dimensions, e.g. "[0:3]" ("" for none).
     unpacked: str = ""
     is_enum: bool = False
+    # Set for an SV interface port: `type` is then "<interface>.<modport>".
+    iface: IfaceRef | None = None
 
     @property
     def full_type(self) -> str:
@@ -48,6 +50,33 @@ class PortInfo:
 
     def decl(self, name: str) -> str:
         return f"{self.type} {name}{' ' + self.unpacked if self.unpacked else ''}"
+
+
+@dataclass(frozen=True)
+class IfaceRef:
+    """The interface side of an interface port: which interface, which modport."""
+
+    interface: str
+    modport: str
+    # (member, direction seen from the port) in modport order
+    members: tuple[tuple[str, Direction], ...]
+
+    @property
+    def type(self) -> str:
+        return f"{self.interface}.{self.modport}"
+
+
+@dataclass
+class InterfaceInfo:
+    """An SV interface definition, elaborated with default parameter values."""
+
+    name: str
+    params: list[ParamInfo]
+    # modport -> (member, direction, bits)
+    modports: dict[str, list[tuple[str, Direction, int]]]
+
+    def param(self, name: str) -> ParamInfo | None:
+        return next((p for p in self.params if p.name == name), None)
 
 
 @dataclass(frozen=True)
@@ -135,11 +164,43 @@ def _type_info(t: ast.Type) -> tuple[str, str, bool]:
     return packed, unpacked.replace("$", ""), False
 
 
-def _port_info(p: ast.PortSymbol) -> PortInfo:
+def _port_info(p: ast.PortSymbol | ast.InterfacePortSymbol,
+               ifaces: dict[str, InterfaceInfo]) -> PortInfo:
+    if isinstance(p, ast.InterfacePortSymbol):
+        return _iface_port_info(p, ifaces)
     t = p.type
     tname, unpacked, is_enum = _type_info(t)
     width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
     return PortInfo(p.name, _DIRS.get(p.direction, "inout"), tname, width, unpacked, is_enum)
+
+
+def _iface_port_is_array(p: ast.InterfacePortSymbol) -> bool:
+    d: Any = p
+    dims = getattr(d, "declaredRange", None)
+    return dims is not None and len(list(cast(Iterable[object], dims))) > 0
+
+
+def _iface_port_info(p: ast.InterfacePortSymbol, ifaces: dict[str, InterfaceInfo]) -> PortInfo:
+    """An interface port drawn as one pin. Its side (input/output) is where most of
+    its bits flow: a 'master' style modport (data out, ready in) is an output."""
+    where = f"port '{p.name}'"
+    if p.isGeneric or p.isInvalid:
+        raise SvError(f"{where}: generic interface ports are not supported")
+    if not p.modport:
+        raise SvError(f"{where}: interface ports must name a modport (e.g. {p.interfaceDef.name}.slave)")
+    info = ifaces.get(p.interfaceDef.name)
+    if info is None or p.modport not in info.modports:
+        raise SvError(f"{where}: unknown interface/modport {p.interfaceDef.name}.{p.modport}")
+    if _iface_port_is_array(p):
+        raise SvError(f"{where}: arrays of interface ports are not supported")
+    members = info.modports[p.modport]
+    out_bits = sum(b for _, d, b in members if d == "output")
+    in_bits = sum(b for _, d, b in members if d == "input")
+    if any(d == "inout" for _, d, _ in members):
+        raise SvError(f"{where}: modport {p.modport} has inout members (not supported)")
+    side: Direction = "output" if out_bits > in_bits else "input"
+    ref = IfaceRef(info.name, p.modport, tuple((n, d) for n, d, _ in members))
+    return PortInfo(p.name, side, ref.type, 0, "", False, ref)
 
 
 @dataclass
@@ -153,6 +214,8 @@ class InstSpec:
 class Elaboration:
     # Ports of each instance, in declaration order.
     ports: dict[str, list[PortInfo]] = field(default_factory=dict[str, list[PortInfo]])
+    # Value parameters of each instance after elaboration (name -> SV value text).
+    params: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
     # Explicit types (key -> info), e.g. top-level port types.
     types: dict[str, PortInfo] = field(default_factory=dict[str, PortInfo])
     # (key or None, message)
@@ -204,6 +267,7 @@ class SvLibrary:
                 raise SvError(f"source file not found: {f}")
             self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
         self._modules: dict[str, ModuleInfo] | None = None
+        self._interfaces: dict[str, InterfaceInfo] = {}
         self._module_errors: dict[str, str] = {}
 
     @classmethod
@@ -221,12 +285,15 @@ class SvLibrary:
         return comp
 
     def _diags(
-        self, comp: ast.Compilation, only_file: str | None = None
+        self, comp: ast.Compilation, only_file: str | None = None, probe: bool = False
     ) -> list[tuple[str, int, bool, str]]:
-        """(file, line, is_error, message)."""
+        """(file, line, is_error, message). In probes, interface ports are left
+        unconnected on purpose, so that error is dropped."""
         eng = pyslang.DiagnosticEngine(self.sm)
         out: list[tuple[str, int, bool, str]] = []
         for d in comp.getAllDiagnostics():
+            if probe and str(d.code) == "DiagCode(InterfacePortNotConnected)":
+                continue
             fname = self.sm.getFileName(d.location)
             if only_file is not None and fname != only_file:
                 continue
@@ -256,34 +323,45 @@ class SvLibrary:
         """All modules in the library, elaborated with default parameter values."""
         if self._modules is None:
             comp = self._compile("", "")
-            names = sorted(
-                d.name
-                for d in comp.getDefinitions()
-                if isinstance(d, ast.DefinitionSymbol)
-                and d.definitionKind == ast.DefinitionKind.Module
-            )
+            defs = [d for d in comp.getDefinitions() if isinstance(d, ast.DefinitionSymbol)]
+            names = sorted(d.name for d in defs if d.definitionKind == ast.DefinitionKind.Module)
+            inames = sorted(d.name for d in defs if d.definitionKind == ast.DefinitionKind.Interface)
             lines = [f"module {PROBE};"]
             line_of: dict[int, str] = {}
             for i, n in enumerate(names):
                 lines.append(f"  {n} u{i} ();")
                 line_of[len(lines)] = n
+            for i, n in enumerate(inames):
+                lines.append(f"  {n} i{i} ();")
+                line_of[len(lines)] = n
             lines.append("endmodule")
             comp = self._compile("\n".join(lines) + "\n", "<grtl-modules>")
-            for _f, ln, err, msg in self._diags(comp, "<grtl-modules>"):
+            for _f, ln, err, msg in self._diags(comp, "<grtl-modules>", probe=True):
                 if err and ln in line_of:
                     self._module_errors.setdefault(line_of[ln], msg)
             insts = self._probe_instances(comp)
+            for i, n in enumerate(inames):
+                inst = insts.get(f"i{i}")
+                if inst is not None and n not in self._module_errors:
+                    self._interfaces[n] = _interface_info(inst)
             mods: dict[str, ModuleInfo] = {}
             for i, n in enumerate(names):
                 inst = insts.get(f"u{i}")
                 if inst is None or n in self._module_errors:
                     continue
                 try:
-                    mods[n] = ModuleInfo(n, _params(inst), [_port_info(p) for p in _ports(inst)])
+                    mods[n] = ModuleInfo(n, _params(inst),
+                                         [_port_info(p, self._interfaces) for p in _ports(inst)])
                 except SvError as e:
                     self._module_errors[n] = str(e)
             self._modules = mods
         return self._modules
+
+    @property
+    def interfaces(self) -> dict[str, InterfaceInfo]:
+        """All SV interfaces in the library, elaborated with default parameter values."""
+        _ = self.modules
+        return self._interfaces
 
     def module_error(self, name: str) -> str | None:
         _ = self.modules
@@ -317,7 +395,8 @@ class SvLibrary:
         name = "<grtl-probe>"
         comp = self._compile("\n".join(lines) + "\n", name)
         res = Elaboration()
-        for f, ln, err, msg in self._diags(comp):
+        ifaces = self.interfaces
+        for f, ln, err, msg in self._diags(comp, probe=True):
             if not err:
                 continue
             if f == name:
@@ -330,9 +409,10 @@ class SvLibrary:
             if inst is None:
                 continue
             try:
-                res.ports[name] = [_port_info(p) for p in _ports(inst)]
+                res.ports[name] = [_port_info(p, ifaces) for p in _ports(inst)]
             except SvError as e:
                 res.errors.append((f"node:{name}", str(e)))
+            res.params[name] = _param_values(inst)
         if type_vars:
             for top in top_instances(comp):
                 if top.name != PROBE:
@@ -370,13 +450,36 @@ class SvLibrary:
         return out
 
 
-def _ports(inst: ast.InstanceSymbol) -> list[ast.PortSymbol]:
-    out: list[ast.PortSymbol] = []
+def _ports(inst: ast.InstanceSymbol) -> list[ast.PortSymbol | ast.InterfacePortSymbol]:
+    out: list[ast.PortSymbol | ast.InterfacePortSymbol] = []
     for p in port_list(inst):
-        if not isinstance(p, ast.PortSymbol):
+        if not isinstance(p, ast.PortSymbol | ast.InterfacePortSymbol):
             raise SvError(f"{inst.definition.name}: port '{p.name}' is not a plain port")
         out.append(p)
     return out
+
+
+def _param_values(inst: ast.InstanceSymbol) -> dict[str, str]:
+    """Value parameters of an elaborated instance (including localparams)."""
+    out: dict[str, str] = {}
+    for p in parameters(inst):
+        if isinstance(p, ast.ParameterSymbol):
+            out[p.name] = str(p.value)
+    return out
+
+
+def _interface_info(inst: ast.InstanceSymbol) -> InterfaceInfo:
+    modports: dict[str, list[tuple[str, Direction, int]]] = {}
+    for m in members(inst):
+        if isinstance(m, ast.ModportSymbol):
+            ports: list[tuple[str, Direction, int]] = []
+            mp: Any = m
+            for x in cast(Iterable[ast.Symbol], mp):
+                if isinstance(x, ast.ModportPortSymbol):
+                    t = x.type
+                    ports.append((x.name, _DIRS.get(x.direction, "inout"), t.bitWidth))
+            modports[m.name] = ports
+    return InterfaceInfo(inst.definition.name, _params(inst), modports)
 
 
 def _params(inst: ast.InstanceSymbol) -> list[ParamInfo]:
