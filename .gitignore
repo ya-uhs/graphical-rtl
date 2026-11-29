@@ -13,3 +13,7 @@ wheels/
 gen/
 .*.sync.json
 examples/*/build/
+
+# draw.io drafts and backups
+.$*.dtmp
+.$*.bkp

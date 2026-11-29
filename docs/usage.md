@@ -7,7 +7,7 @@
 | `<top>.yaml` | パラメータ、外部ポート、ノード（インスタンス）と接続 | AI / 人 / draw.io から import |
 | `<top>.layout.yaml` | レイアウトのルール、図の座標、配線の折れ点、装飾 | ルールは人、座標はほぼ draw.io 経由 |
 | `<top>.drawio` | 図 | 人（draw.io） |
-| `<top>.lib.xml` | draw.io 図形ライブラリ（`make library` で生成） | 生成物 |
+| `<top>.lib.xml` | draw.io 図形ライブラリ（`grtl generate` / `grtl library` で生成） | 生成物 |
 | `.<top>.sync.json` | 前回同期時の3ファイルのハッシュ | ツール（git 管理しない） |
 | `gen/<top>.sv` | 生成した SV | 生成物 |
 
@@ -112,7 +112,7 @@ sv:
 
 ## draw.io での編集
 
-`make library` で作った `<top>.lib.xml` を *File > Open Library* で開く。図形の属性は *Edit Data*（Ctrl/Cmd+M）で編集する。
+`grtl generate` が作る `<top>.lib.xml` を *File > Open Library* で開く。図形の属性は *Edit Data*（Ctrl/Cmd+M）で編集する。
 
 | 図形 | 属性 |
 |---|---|
@@ -127,7 +127,7 @@ sv:
 - export は、手で折れ点を付けていない線を図形を避けて自動配線する（別のネットとは重ならず、交差は少なめ）。
   自動配線の線にはスタイル `grtlRoute=<指紋>` が付き、折れ点を動かしていなければ import で保存されず、次の export で引き直される。
   折れ点を手で動かした線はそのまま `layout.yaml` に保存され、以後も保たれる
-- ブロックを動かした後に線を引き直すには `make tidy`（generate してから図を作り直す）。draw.io で開いている図は開き直す
+- ブロックを動かした後に線を引き直すには `grtl generate` のあと `grtl export`（図を作り直す）。draw.io で開いている図は開き直す
 - 入力側の端の矢印を **oval（白丸）** にすると反転。ライブラリの「inverted wire」を使ってもよい
 - 定数とネットラベルは1つのピンにだけつなぐ（複数のピンにはコピーして使う）
 - 図形をコピーするとインスタンス名が重複するので、`instance` を書き換える
@@ -162,12 +162,12 @@ rules:
 - **ネットラベル**：入力ポートならそれが駆動するピンの左に、出力ポートならそれを駆動するピンの右に、
   ポート名のラベルを置いて短い線でつなぐ（ポート本体は左端／右端の列に残る）。clk / rst_n のように多くのブロックへ行く線や、
   列をまたぐ長い線をなくせる。draw.io でラベルを手で置いた線は、ルールに関係なくラベルのまま保たれる
-- ルールを変えたら `make generate`（`layout.yaml` の変更として検出され、図が作り直される）。
+- ルールを変えたら `grtl generate`（`layout.yaml` の変更として検出され、図が作り直される）。
   色・ネットラベル・コストはすぐ効く。位置・間隔・並び順は、まだ配置されていない図形にだけ効くので、
-  全体を置き直すには `make relayout`（ルール・装飾は残し、座標と手で付けた折れ点を捨てて置き直す）
-- draw.io でルールを変えた場合は、import で `layout.yaml` に入り、次の export（`make tidy`）で反映される
+  全体を置き直すには `grtl generate` のあと `grtl export --relayout`（ルール・装飾は残し、座標と手で付けた折れ点を捨てて置き直す）
+- draw.io でルールを変えた場合は、import で `layout.yaml` に入り、次の export（`grtl export`）で反映される
 
-## 同期（`make generate`）
+## 同期（`grtl generate` / `grtl open`）
 
 `.<top>.sync.json` のハッシュと比べて、
 
@@ -178,7 +178,7 @@ rules:
 | YAML（接続 or 配置）だけ | export（配置のない図形は自動配置し、`layout.yaml` にも書く。入力ポートは左端・出力ポートは右端の列） |
 | 両方 / 記録なし | 図を読み込んで YAML と比較。同じなら記録だけ更新、違えばエラーで止める |
 
-そのあと SV を生成して pyslang で検査する。`make lint` / `make sim` は設計ディレクトリの Makefile（Verilator）を呼ぶ。
+そのあと SV を生成して pyslang で検査する。`grtl open` は最初と、どれかのファイルが保存されるたびに、これを行う。
 
 ### 古い図での上書きを防ぐ
 
@@ -186,10 +186,10 @@ export は図のタイトル枠に「どの YAML から作ったか」の印（`
 YAML 側の変更で図が作り直された後に、draw.io で開いたままだった古い図が保存されると、印が合わないので import せずに止まり、
 import したら元に戻ってしまう YAML 側の変更を一覧で示す。draw.io で図を開き直して編集し直すか、図の方を採用するなら `grtl import <top>.drawio`。
 
-## レビュー（`make diff`）
+## レビュー（`grtl diff`）
 
-`make diff`（既定は `REV=HEAD`、例 `make diff REV=origin/main`）で、その版からの接続の変更を一覧表示し、
-変更を色付けした図 `gen/<top>.diff.drawio`（draw.io CLI があれば `.png` も）を書く。
+`grtl diff <top>.yaml`（既定は `--rev HEAD`、例 `--rev origin/main`）で、その版からの接続の変更を一覧表示し、
+変更を色付けした図 `gen/<top>.diff.drawio`（`--png` を付け、draw.io CLI があれば `.png` も）を書く。
 
 ```
 ~ parameter H_ACTIVE: 16 -> 32
@@ -200,13 +200,14 @@ import したら元に戻ってしまう YAML 側の変更を一覧で示す。d
 
 図では、追加したブロック・ポート・線が緑、変更がオレンジ（パラメータの変更はタイトル枠）、外した・つなぎ替えた元の線が赤の破線（終点に ×）。
 削除したブロック・ポートは凡例の枠に列挙する。比べるのは接続だけで、配置の変更は含めない。git を使わずにファイル同士を比べるなら
-`uv run grtl diff <top>.yaml --base old.yaml`。
+`grtl diff <top>.yaml --base old.yaml`。
 
-## CI（`make check`）
+## CI（`grtl check`）
 
-`make check` はファイルを書き換えずに（生成 SV だけは書く）次を確かめ、1つでも問題があれば失敗する：
-YAML が正しい、図と YAML が一致している（`make generate` 忘れ）、図形ライブラリが最新、生成 SV が pyslang で警告なし、Verilator lint 警告なし。
+`grtl check <top>.yaml` はファイルを書き換えずに（生成 SV だけは書く）次を確かめ、1つでも問題があれば失敗する：
+YAML が正しい、図と YAML が一致している（`grtl generate` 忘れ）、図形ライブラリが最新、生成 SV が pyslang で警告なし。
+`make check` はこれに Verilator の lint を足したもの（開発用）。
 `.github/workflows/check.yml` は push / プルリクエストごとに `make check` / `make test` / `make typecheck` を回し、
 プルリクエストでは変更の図（`*.diff.drawio`）を成果物として残す。
 
-`make watch` は `entr` → `inotifywait` → Python のポーリング（`grtl watch`）の順に使えるものを使う。
+開発用の `make watch` は `entr` → `inotifywait` → Python のポーリング（`grtl watch`）の順に使えるものを使う。

@@ -17,42 +17,44 @@
 
 ## セットアップ
 
-```sh
-uv sync                     # Python 3.12 + pyslang 12.2.0 (固定) / pydantic / ruamel.yaml
-brew install verilator      # lint / sim 用（5.054 で確認）
-brew install --cask drawio  # 図の編集（任意。CLI でのテストにも使う）
-```
-
-## 使い方（vpipe の例）
+必要なもの：Python 3.12 以上（macOS 標準の python3 は古いので `brew install python`）と draw.io（`brew install --cask drawio`）。
 
 ```sh
-make generate    # 変更された側から同期（draw.io→YAML か YAML→draw.io）→ gen/vpipe_top.sv 生成と検査
-make lint        # Verilator lint（警告ゼロ）
-make sim         # vpipe の TB を生成トップで実行 → PASS
-make watch       # .drawio / .yaml の保存を検知して generate + lint
-make library     # draw.io 図形ライブラリ examples/vpipe/vpipe_top.lib.xml を生成（generate でも更新）
-make tidy        # generate のあと、YAML から図を作り直す（ブロックを動かした後の配線の引き直し）
-make relayout    # generate のあと、レイアウトのルールで全部置き直す（座標を捨てる）
-make diff        # 前の版（REV=HEAD）からの変更を一覧と色付きの図 gen/vpipe_top.diff.drawio/.png で
-make check       # CI 用：図・YAML・ライブラリの一致、生成 SV の検査、lint（ファイルは書き換えない）
-make test        # pytest（往復一致・golden との接続一致・lint・TB を含む）
-make typecheck   # pyright (strict)
+git clone <このリポジトリ> && cd graphical-rtl
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
 ```
 
-別の設計は `make generate DESIGN=path/to/<top>.yaml`。interface 版の例は
-`make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml`。
+これで `grtl` が使える。次からは、ターミナルを開いたら `source .venv/bin/activate` だけ。
 
-### 作業ループ
+## 使い方
 
-1. draw.io で `examples/vpipe/vpipe_top.drawio` を開く。図形は *File > Open Library* で `vpipe_top.lib.xml` を読み込んで使う
-2. 編集して保存 → `make generate`（または `make watch` を回しておく）
-3. `make sim` で動作確認
+```sh
+grtl open examples/vpipe/vpipe_top.yaml
+```
 
-YAML を直接（または AI に）編集した場合も同じ `make generate` で、図が YAML から作り直される。
-draw.io で開いたままの古い図を保存してしまった場合は、YAML 側の変更を上書きせずに止まる。
-AI の変更は `make diff` で、変わった所を色付けした図で確認できる。
-前回の同期以降に **両方** が変更されていて内容が違うときは、何も書き換えずにエラーで止まる。
-どちらを残すかを `uv run grtl import <top>.drawio`（図を採用）または `uv run grtl export <top>.yaml`（YAML を採用）で選ぶ。
+図が draw.io で開き、保存するたびに YAML と `gen/vpipe_top.sv` に反映される（終わるときは Ctrl-C）。
+YAML を直接（または AI が）編集した場合も反映される。このときは図が作り直されるので、draw.io で開き直す。
+
+部品は draw.io の *File > Open Library* で `vpipe_top.lib.xml` を読み込んで使う。
+
+| コマンド | 内容 |
+|---|---|
+| `grtl open <top>.yaml` | 図を開き、保存のたびに反映する |
+| `grtl generate <top>.yaml` | 1回だけ反映する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
+| `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
+| `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
+| `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
+| `grtl import <top>.drawio` | 図を採用して YAML を書き換える |
+| `grtl watch <top>.yaml` | `open` と同じ反映を、図を開かずに行う |
+| `grtl library <top>.yaml` | 部品ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
+
+SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
+
+図を開いたまま YAML が変わり、古い図を保存してしまった場合は、YAML 側の変更を上書きせずに止まる。
+前回の同期以降に図と YAML の **両方** が変わっていて内容が違うときも、何も書き換えずに止まる。
+`grtl import`（図を採用）か `grtl export`（YAML を採用）で選ぶ。
 
 ### エラーの例
 
@@ -88,6 +90,25 @@ error: vpipe_top.drawio: cannot import:
 
 - 階層、スライス／結合、パラメータノード、generate for / if
 - トップのパラメータに依存するポート幅（検出してエラーにする）
-- 配線の引き直しは export 時だけ。draw.io でブロックを動かすと、既存の折れ点は動かないので線が図形に被ることがある → `make tidy`
+- 配線の引き直しは export 時だけ。draw.io でブロックを動かすと、既存の折れ点は動かないので線が図形に被ることがある → `grtl generate` のあと `grtl export`
 - 自動配線は1本ずつ経路探索して数回引き直す方式で、交差がゼロになるとは限らない。多いときは `rules`（ネットラベル、間隔、コスト）で調整する（[docs/usage.md](docs/usage.md#レイアウトのルール)）
 - draw.io 上でライブラリ図形のスタイル（色など）を変えても保存されない（装飾＝ライブラリ外の図形は保存される）
+
+## 開発・動作確認用（使うだけなら不要）
+
+Makefile は、このツール自体の開発と、サンプルの動作確認のためのもの。Verilator が要るのは `lint` / `sim` / `check` / `watch` と `test` の一部だけ。
+
+```sh
+brew install uv && uv sync  # 開発環境（Makefile は uv を使う）
+brew install verilator      # 5.054 で確認
+make generate               # grtl generate と同じ
+make lint                   # 生成した SV を Verilator で lint
+make sim                    # vpipe の TB を実行 → 出力の PASS / FAIL を見る（終了コードは FAIL でも 0）
+make check                  # grtl check + lint
+make watch                  # 保存のたびに generate + lint
+make tidy / make relayout   # generate のあと export / export --relayout
+make test                   # pytest（往復一致・golden との接続一致・lint・TB を含む）
+make typecheck              # pyright (strict)
+```
+
+対象は既定で vpipe。別の設計は `make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml` のように指定する。

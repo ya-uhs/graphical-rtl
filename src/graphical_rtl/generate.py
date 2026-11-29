@@ -2,8 +2,8 @@
 
 The output is deliberately plain: a module header, net declarations and
 instances (plus `assign` only where a top-level output is not driven straight
-from an instance pin). No hierarchical references, no interfaces; types are the
-lower modules' own type names. How it is laid out is set by `sv:` in the YAML
+from an instance pin). No hierarchical references; interfaces only where a lower
+module has interface ports; types are the lower modules' own type names. How it is laid out is set by `sv:` in the YAML
 (see schema.SvStyle); that never changes what it means.
 """
 

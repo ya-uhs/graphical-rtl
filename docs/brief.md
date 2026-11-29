@@ -9,7 +9,7 @@
 - ゲートレベルの回路図は対象外。簡単なロジック（AND/MUX/FF等）は極小SVモジュールを「ロジックノード」として置く
 - 正はYAML（接続ファイル＋配置ファイル）。draw.ioはYAMLを編集するための画面
 - 変換は双方向：draw.io→YAML（import）、YAML→draw.io（export）、YAML→SV（generate）
-- 生成するSVは普通の合成可能なSVで、凝った記述は避ける：ネット宣言＋インスタンスのみ。階層参照・interfaceポートは使わない。型は下位の元の型名（例：vid_pkg::rgb_t）をそのまま使う
+- 生成するSVは普通の合成可能なSVで、凝った記述は避ける：ネット宣言＋インスタンスのみ。階層参照は使わない。interfaceは、下位モジュールがinterfaceポートを持つ場合にだけ使う。型は下位の元の型名（例：vid_pkg::rgb_t）をそのまま使う
 
 ## アーキテクチャ
 - 言語：Python。SVの読み込みはpyslang（バージョン固定）。スキーマはpydantic、型チェックはpyright
