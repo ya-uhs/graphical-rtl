@@ -1,6 +1,6 @@
 <mxlibrary>[
  {
-  "xml": "dVTLltowDP2abLroyYPhlOUA0+miXbHoMsfEwnHrRDmOGMJ8fWXHJk7bYQHWvbJ0rQdZdeimVyuG9gdKMFmZyymrjllZFps85x+H3GdkFwFltQxOC3DS7xDA6HbVEsaVIyEa0sMabLDvoaEVJqzF29rtgmaddRAqZMwX4NQIA/+4/dSS2oBunzYL8Q20amPqYrubmU5E7xB5bIXEWwJVL1l1sIg0n7rpAMZVLxYm3MvKrx84PMRZ6On/d/D8y5VluaMsmax65qJq1c/ORpy5a57Nyq3hSPszH5Q7ZOUT4cDfkeHICenTG9FAy4UFO/7VUQph02wunAffBj1A3aCF0BttwOiRUlZfPl+CSFS6qTuUVxPnwaj600xaBuseqPZPGeNbHtSAlmq0rHCmBt0nbIPm2vW1EkFYGWfUszxDC/UlZc7QS74cFW9SrrE4jglZlCnLHaOgMr5oJQdt8oZ170e6x9kkmFwXWupcmQs+CuPKXB0NXBzzBpY0z/JzgH3p97dWE5wGbhpDN+uetr9gT2H5Cs64H5nWvfru4xw3DiGLv+HgtPns1c5/mJFibEEGBWEPxdmLzBkBqVPT8ii8pzaSSPm5EE45TB9OeZHU5RWwA7J3dplWO3BfWbdle6uItcnilmGhRai8eoRd7RMfQiuiGTYsmss+e9fkb7F6+QM=",
+  "xml": "dVQ9c9swDP01Wjr0LMnx1WNsp8mQTh466mgRpphSgo6CYzm/viBFWlSbeJCJ90B8g1m5b8dnK/rmF0owWbGSY1YesqLI16sV/znkNiHbCCirZVCagaP+gABGtYuWMCwUCdGQ7pdgjV0HNS0wYS1el2pnNEuvvVDB42oGjrUw8J/aby2pCejmYT0TL6BVE13nm+3EtCJqB8tDIyReE6h8ysq9RaTp1I57MK56sTDhXlb8/ELhHpyFjj6/g6c3V5b5jrJksvKRi6pVNykbceKueTYrNoYt7U58UO6QFQ+EPX8jw5YT0rs3ooaGCwt2+KejFMym3pw5D773uoeqRguhN9qA0QOlrD5/P4cgUem6alFeTJwHo6pvE2kZrDqgyqcyxFzuVI+WKrQc4UT1ukvYGs2l7SolQmBFnFHP8gzN1I+Uebu0cQrJXiBhJNLnxAk6yf5ikuvUXG1xGBIyL1KWmxxtxiIsMkCbpL0cl4FucZwJRte4hlrXmZyPwrjOlAcDZ8e8gyXN4/8YYN+t3bXRBMee+8zQ1bpq7M7YUdjXnD3uBqZ1p169ncPaIWTxD+xdbN57ufU/ZqQYGpAhgrC64uSDXDECUqei5en5SGUkkfJTIVzkMH65GHlSl2fAFsjeWGVcrM1tIV3nhS8j1iS7XoQ3QITKq7vZxQryIbQiimEpozg/AV41eUnLp78=",
   "w": 320,
   "h": 24,
   "title": "design (top, filelist, param_*)",
@@ -32,6 +32,13 @@
   "w": 50,
   "h": 16,
   "title": "constant",
+  "aspect": "fixed"
+ },
+ {
+  "xml": "jVPLboMwEPwa33kkkXIsJG0vlSKlUs8ubMCt8SLjBOjXdw12wKoi9cTueHb2CUvzZnjRvK3fsATJkqgcWHpgSRJvoog+FhlnZO+BSovSkRbgLH7AgZ52FSV0AdEgSiPaECxQKShMgHGtsQ9pF5Rh1pZXLmO0AOeCS/hD+xClqR26226Wh1cQVe1Tx7v9/NJwz3bKXc1L7FdQemRprhHNbDVDDtJOzw/GxbHk+QHhXpwGZf4Z83VVhRGoWPqkoHeVmdH3S0W21uz52KKwqln3DaawrUTkXISUZ0fvUFrVrJu3tiNzigF9vFFBdvKxx6Y1bDO2PTiRHCVqAhUqCs40kAr/nHRtHo2Gm5XfghYNkDT5BdgcpwXJOsXbdzzNBU9J58ZuoA0MD4cV37dA9wtIanokyhCMcgy8fjkCD9Wr9XuMu7Or7qrBVshwi/HucgbT2+pvSo+/",
+  "w": 20,
+  "h": 20,
+  "title": "junction (a wire branches)",
   "aspect": "fixed"
  },
  {

@@ -68,7 +68,7 @@ grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 
 | 部品 | 置き方 |
 |---|---|
-| ポート、定数、ネットラベル、反転線、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
+| ポート、定数、ネットラベル、反転線、分岐点、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
 | 自分の SV のモジュール | 図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグ |
 
 名前は `grtl generate` のときに `u_and`、`u_and2` … と自動で決まる。ポートと定数の名前はダブルクリックで変える。
@@ -118,6 +118,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |
 | `src/graphical_rtl/refresh.py` | 下位モジュールの変更を図のピンと部品置き場に反映、部品の名前付け |
 | `src/graphical_rtl/route.py` | 図形を避ける配線（A* と引き直し） |
+| `src/graphical_rtl/junctions.py` | 分岐の黒点 |
 | `src/graphical_rtl/diff.py` | 版の間の差分と、変更を色付けした図 |
 | `src/graphical_rtl/sync.py` / `cli.py` | ハッシュによる同期方向の判定、古い図の検出、`grtl` コマンド |
 | `examples/vpipe/` | 題材。`vpipe_top.yaml` / `.layout.yaml` / `.drawio` が入力、`rtl/golden/vpipe_top.sv` が正解 |

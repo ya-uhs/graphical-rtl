@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from pydantic import ValidationError
 
@@ -105,6 +106,89 @@ def load_library(base_dir: Path, filelist: str, symbols: str = "") -> SvLibrary:
     return SvLibrary.load(base_dir, filelist, load_symbols(base_dir, symbols))
 
 
+@dataclass
+class _Joined:
+    # (wire at the sink, driver, inverted, sink)
+    wires: list[tuple[Cell, _End, bool, _End]] = field(default_factory=list[tuple[Cell, _End, bool, _End]])
+    used: set[str] = field(default_factory=set[str])  # junctions and wires dealt with here
+    driven: dict[str, list[str]] = field(default_factory=dict[str, list[str]])  # driver cell -> wires to sinks
+
+
+def _join(cells: list[Cell], joints: set[str], ends: dict[str, _End], bad: Callable[..., None],
+          blamed: set[str]) -> _Joined:
+    """Wires that meet in junctions (draw.io's waypoints): one driver, any number of sinks."""
+    out = _Joined()
+    edges = [e for e in cells if e.edge and {e.source, e.target} & joints]
+    # Nets: junctions that are wired together.
+    net = {j: j for j in joints}
+
+    def root(j: str) -> str:
+        while net[j] != j:
+            j = net[j]
+        return j
+
+    for e in edges:
+        if e.source in joints and e.target in joints:
+            net[root(e.source)] = root(e.target)
+    groups: dict[str, list[Cell]] = {}
+    for e in edges:
+        groups.setdefault(root(next(x for x in (e.source, e.target) if x in joints)), []).append(e)
+    for j, es in groups.items():
+        members = {x for x in joints if root(x) == j}
+        touched = [(e, side) for e in es for side in ("source", "target") if getattr(e, side) not in joints]
+        if not any(getattr(e, side) in ends for e, side in touched):
+            continue  # not connected to the circuit: a drawing
+        out.used |= members | {e.id for e in es}
+        drivers: list[tuple[Cell, _End, bool]] = []
+        sinks: list[tuple[Cell, _End, bool]] = []
+        fine = True
+        for e, side in touched:
+            cid = cast(str | None, getattr(e, side))
+            end = ends.get(cid or "")
+            if end is not None and end.kind == "other":
+                fine = False
+                continue
+            if end is None or not (end.is_driver or end.is_sink):
+                what = ("floating wire: one end is not attached to a pin/port/constant" if not cid
+                        else f"wire is attached to the body of '{end.name}', not to a pin"
+                        if end is not None and end.kind == "block"
+                        else "wire at a junction connects to a shape that is not a pin, port or constant")
+                bad(what, e.id, cid or "")
+                fine = False
+                continue
+            here = e.style.get("endArrow", "classic") if side == "target" else e.style.get("startArrow", "none")
+            there = e.style.get("startArrow", "none") if side == "target" else e.style.get("endArrow", "classic")
+            (drivers if end.is_driver else sinks).append((e, end, here == INVERT_MARK))
+            if there == INVERT_MARK or (end.is_driver and here == INVERT_MARK):
+                bad("inversion bubble must be on the input (sink) end of the wire", e.id)
+                fine = False
+        for e in es:
+            if e.source in joints and e.target in joints and INVERT_MARK in (
+                    e.style.get("endArrow"), e.style.get("startArrow")):
+                bad("inversion bubble must be on the input (sink) end of the wire", e.id)
+                fine = False
+        ids = sorted(members)
+        if fine and len(drivers) != 1:
+            names = ", ".join(d.name for _, d, _ in drivers)
+            bad("a junction needs one driver" + (f", not {len(drivers)}: {names}" if drivers else ": it has none"),
+                *ids)
+            fine = False
+        if fine and not sinks:
+            bad("a junction that drives nothing", *ids)
+            fine = False
+        if not fine:
+            blamed.update(getattr(e, side) or "" for e, side in touched)
+            continue
+        _e, driver, _ = drivers[0]
+        if driver.kind == "const" and any(inv for _, _, inv in sinks):
+            bad("constants cannot be inverted: change the value instead", *ids)
+            continue
+        out.wires += [(e, driver, inv, sink) for e, sink, inv in sinks]
+        if driver.kind in ("const", "label"):
+            out.driven.setdefault(driver.cell, []).extend(e.id for e, _, _ in sinks)
+    return out
+
+
 def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Imported:
     errors: list[str] = []
     warnings: list[str] = []
@@ -126,7 +210,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
 
     tray = tray_members(cells)  # parts to copy from: not in the circuit
     tray_shapes = {c.id for c in cells if c.id in tray and c.vertex}
-    cells = [c for c in cells if c.id not in tray]
+    cells = [c for c in cells if c.id not in tray and c.grtl != "dot"]  # dots follow from the wires
     by_id = {c.id: c for c in cells}
     root_ids = {c.id for c in cells if c.parent is None}
     layer_ids = [c.id for c in cells if c.parent in root_ids and not c.vertex and not c.edge]
@@ -313,8 +397,20 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     wires: dict[str, list[tuple[Cell, _End, bool, _End]]] = {}
     const_uses: dict[str, list[str]] = {c.id: [] for c in const_cells}
     wire_ids: set[str] = set()
+    joints = {c.id for c in cells if c.vertex and c.grtl is None and c.style.get("shape") == "waypoint"}
+    joined = _join(cells, joints, ends, bad, blamed)
+    for c in cells:
+        if c.id in joined.used:  # a junction that is wired, or one of its wires
+            wire_ids.add(c.id)
+    for e, driver, invert, sink in joined.wires:
+        wires.setdefault(sink.name, []).append((e, driver, invert, sink))
+        if sink.kind == "label":
+            const_uses[sink.cell].append(e.id)
+    for cid, es in joined.driven.items():
+        if cid in const_uses:
+            const_uses[cid] += es
     for e in cells:
-        if not e.edge:
+        if not e.edge or e.id in joined.used:
             continue
         s = ends.get(e.source or "") or _End("float" if not e.source else "deco", cell=e.source or "")
         t = ends.get(e.target or "") or _End("float" if not e.target else "deco", cell=e.target or "")
@@ -475,7 +571,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             label = driver if driver.kind == "label" else sink_end
             layout.labels[sink] = xy(label.cell)
             continue  # a label's wire is always straight
-        if e.points:
+        if e.points and not {e.source, e.target} & joints:
             ox, oy = offset_of(e.parent)
             pts: list[tuple[float, float]] = [(num(x + ox), num(y + oy)) for x, y in e.points]
             if e.style.get(ROUTE_TAG) != route_tag(pts):  # bends changed by hand: keep them

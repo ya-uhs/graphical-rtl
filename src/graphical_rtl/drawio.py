@@ -134,6 +134,8 @@ STYLE = {
     "label_out": "strokeColor=#b85450;fontColor=#8a2c28;",
     "const": "rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;"
     "fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];" + _FIXED,
+    "junction": "shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;"
+    "resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;",
     "design": "text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;"
     "spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;" + LOCK,
     "wire": "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"

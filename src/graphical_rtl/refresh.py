@@ -26,6 +26,7 @@ from .drawio import (
     read_pages,
     split_list,
 )
+from .junctions import drop_stale
 from .library import generic_parts, module_parts
 from .schema import NODE_KINDS, LayoutRules
 from .svlib import ModuleInfo, SvLibrary
@@ -67,6 +68,11 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
         return text, []
     notes = _tidy_names(cells_elem)
     cells = read_cells(model)
+    n = len(cells_elem)
+    drop_stale(cells_elem, cells)
+    if len(cells_elem) != n:
+        notes.append("took away branch dots that no longer fit the wires")
+        cells = read_cells(model)
     tray = tray_members(cells)
     if annotate:
         notes += _annotate(cells, tray)

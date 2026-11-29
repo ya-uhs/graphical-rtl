@@ -20,6 +20,7 @@ from .drawio import (
     add_object,
     compress,
     decompress,
+    geometry,
     const_size,
     label_size,
     merge_style,
@@ -67,6 +68,11 @@ def generic_parts() -> list[Part]:
     add_object(root, "const:new", "%value%", {"grtl": "const", "value": "1'b0"},
                STYLE["const"], "1", Box(0, 0, w, h), edits="value")
     out.append(Part("constant", model, w, h))
+    # draw.io's own waypoint: where a wire branches
+    model, root = new_model()
+    e = ET.SubElement(root, "mxCell", {"id": "junction:new", "style": STYLE["junction"], "vertex": "1", "parent": "1"})
+    geometry(e, Box(0, 0, 20, 20))
+    out.append(Part("junction (a wire branches)", model, 20, 20))
     return out
 
 

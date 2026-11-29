@@ -16,6 +16,7 @@ from typing import cast
 
 from .check import Resolved, driver_key
 from .gates import Symbol
+from .junctions import add_dots
 from .route import Point, Wire, route_all, route_tag
 from .svlib import PortInfo
 from .drawio import (
@@ -354,7 +355,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
 
     mxfile = ET.Element("mxfile", {"host": "graphical-rtl", "type": "device"})
     diagram = ET.SubElement(mxfile, "diagram", {"id": f"grtl-{d.top}", "name": d.top})
-    _model, root = new_model(diagram)
+    model, root = new_model(diagram)
 
     for text in lay.decorations:
         root.append(ET.fromstring(text))
@@ -408,6 +409,8 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
 
     # -- wires -----------------------------------------------------------------
     routes = route_wires(res, lay, geo)
+    nets: dict[str, list[tuple[str, list[Point]]]] = {}
+    colors: dict[str, str | None] = {}
     for sink, src in res.sinks.items():
         r = src.ref
         if sink in geo.labels and not labelled[sink][1]:
@@ -438,9 +441,18 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
             points = routes.get(sink, [])
             if points:  # tagged, so that an untouched automatic route is not saved
                 style = merge_style(style, f"{ROUTE_TAG}={route_tag(points)};")
+        if lay.rules.jumps:
+            style = merge_style(style, "jumpStyle=arc;jumpSize=8;")
         c = ET.SubElement(root, "mxCell", {"id": f"wire:{sink}", "style": style, "edge": "1",
                                            "parent": "1", "source": source, "target": target})
         geometry(c, relative=True, points=points)
+        ends, net = wire_ends(res, geo, sink), driver_key(src)
+        if net is not None and ends is not None and sink not in geo.labels:
+            path = [ends[0], *((float(x), float(y)) for x, y in points), ends[1]]
+            nets.setdefault(net, []).append((f"wire:{sink}", path))
+            colors.setdefault(net, color_of(lay.rules, net))
+    if lay.rules.dots:
+        add_dots(root, model, nets, colors)
 
     for text in lay.pages:
         mxfile.append(ET.fromstring(text))

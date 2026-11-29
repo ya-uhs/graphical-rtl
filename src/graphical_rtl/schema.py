@@ -298,6 +298,9 @@ class LayoutRules(_Model):
     port_order: Literal["pin", "yaml"] = "pin"
     column_gap: int = Field(default=200, ge=40)
     row_gap: int = Field(default=80, ge=20)
+    # Crossings of different nets drawn as a small arc, branches of a net as a dot.
+    jumps: bool = True
+    dots: bool = True
     # Router costs, in pixels of wire length.
     bend_cost: int = Field(default=40, ge=0)
     cross_cost: int = Field(default=120, ge=0)

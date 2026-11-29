@@ -23,7 +23,8 @@ from graphical_rtl.sync import SyncError
 
 def test_panel_has_the_generic_parts() -> None:
     assert {p.title for p in panel_parts()} == {
-        "input port", "output port", "net label (name of a top-level port)", "constant", "inverted wire", *ORDER}
+        "input port", "output port", "net label (name of a top-level port)", "constant",
+        "junction (a wire branches)", "inverted wire", *ORDER}
 
 
 OTHER: dict[str, Any] = {"title": {"main": "Mine"}, "entries": [{"id": "mine", "libs": []}]}

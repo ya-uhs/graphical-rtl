@@ -11,6 +11,8 @@ rules:
   cross_cost: 120
   colors: {clk: '#e07000', rst_n: '#7e3fbf'}
   parts: modules
+  jumps: true
+  dots: true
 title: {x: 60, y: -160}
 nodes:
   u_sel_and: {x: 300, y: 120}
