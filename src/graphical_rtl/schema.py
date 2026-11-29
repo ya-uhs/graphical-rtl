@@ -110,9 +110,46 @@ class LogicNode(InstanceNodeBase):
     kind: Literal["logic"]
 
 
-Node = Annotated[BlockNode | LogicNode, Field(discriminator="kind")]
-InstanceNode = BlockNode | LogicNode
-NODE_KINDS: tuple[str, ...] = ("block", "logic")
+def parse_stub_port(text: str) -> tuple[str | None, str]:
+    """(direction, type) of a stub's port: "input", "output [7:0]", "input pkg::t", or an
+    interface port, "axis_if.slave" (no direction)."""
+    t = " ".join(text.split())
+    if re.fullmatch(r"\w+\.\w+", t):
+        return None, t
+    m = re.fullmatch(r"(input|output)\b ?(.*)", t)
+    if m is None:
+        raise ValueError(f"'{text}': a stub's port is 'input' or 'output' and a type, "
+                         "e.g. 'input logic [7:0]'")
+    kind = m.group(2)
+    if not kind or kind.startswith(("[", "signed", "unsigned")):
+        kind = f"logic {kind}".strip()
+    if not re.fullmatch(r"[\w:$ ]+(?:\[[^\]]+\] ?)*", kind):
+        raise ValueError(f"'{text}': '{kind}' is not a type")
+    return m.group(1), kind
+
+
+class StubNode(InstanceNodeBase):
+    """A block whose module is not written yet: it declares its ports itself."""
+
+    kind: Literal["stub"]
+    # port -> "input logic [7:0]"
+    ports: dict[str, str] = Field(default_factory=dict[str, str])
+
+    @field_validator("ports")
+    @classmethod
+    def _canon_ports(cls, v: dict[str, str]) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for k, text in v.items():
+            if not is_ident(k):
+                raise ValueError(f"'{k}' is not a port name")
+            d, t = parse_stub_port(text)
+            out[k] = f"{d} {t}" if d else t
+        return out
+
+
+Node = Annotated[BlockNode | LogicNode | StubNode, Field(discriminator="kind")]
+InstanceNode = BlockNode | LogicNode | StubNode
+NODE_KINDS: tuple[str, ...] = ("block", "logic", "stub")
 
 
 class SvStyle(_Model):
@@ -384,6 +421,8 @@ def design_to_data(d: Design) -> dict[str, object]:
     nodes: dict[str, object] = {}
     for name, n in d.nodes.items():
         e = {"kind": n.kind, "module": n.module}
+        if isinstance(n, StubNode):
+            e["ports"] = dict(n.ports)
         if n.params:
             e["params"] = dict(n.params)
         if n.connect:

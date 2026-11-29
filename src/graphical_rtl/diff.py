@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .drawio import Box, add_object, merge_style
-from .schema import Design, InstanceNode, PinRef, PortRef, parse_source, sink_of
+from .schema import Design, InstanceNode, PinRef, PortRef, StubNode, parse_source, sink_of
 
 Op = Literal["add", "remove", "change"]
 
@@ -85,6 +85,11 @@ def diff_designs(old: Design, new: Design) -> list[Change]:
         elif a is not None and b is not None:
             if (a.kind, a.module, a.params) != (b.kind, b.module, b.params):
                 out.append(Change("change", "node", k, _node_desc(a), _node_desc(b)))
+            if isinstance(a, StubNode) and isinstance(b, StubNode) and a.ports != b.ports:
+                for port in [*a.ports, *(x for x in b.ports if x not in a.ports)]:
+                    x, y = a.ports.get(port), b.ports.get(port)
+                    if x != y:
+                        out.append(Change("change", "node", f"{k} port {port}", x or "-", y or "-"))
             if sorted(a.unused) != sorted(b.unused):
                 out.append(Change("change", "node", f"{k} unused", ", ".join(a.unused) or "-",
                                   ", ".join(b.unused) or "-"))

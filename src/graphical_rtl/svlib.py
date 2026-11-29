@@ -258,7 +258,8 @@ def port_connections(inst: ast.InstanceSymbol) -> list[ast.PortConnection]:
 
 
 class SvLibrary:
-    def __init__(self, filelist: Filelist, symbols: dict[str, Symbol] | None = None):
+    def __init__(self, filelist: Filelist, symbols: dict[str, Symbol] | None = None,
+                 stubs: dict[str, str] | None = None):
         self.filelist = filelist
         self.symbols = symbols or {}
         self.sm = pyslang.SourceManager()
@@ -274,6 +275,11 @@ class SvLibrary:
         # Built-in parts (a module of the same name in the file list wins).
         own = {d.name for d in self._compile("", "").getDefinitions() if isinstance(d, ast.DefinitionSymbol)}
         self.builtin = {n: f for n, f in builtin_files().items() if n not in own}
+        # Stubs (module -> SV text), and those that are in the file list by now.
+        self.written = {n for n in stubs or {} if n in own or n in self.builtin}
+        self.stubs = {n: t for n, t in (stubs or {}).items() if n not in self.written}
+        for n, text in self.stubs.items():
+            self.trees.append(syntax.SyntaxTree.fromText(text, self.sm, f"<stub {n}>", "", self._bag))
         for f in self.builtin.values():
             self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
         self._modules: dict[str, ModuleInfo] | None = None
@@ -285,9 +291,13 @@ class SvLibrary:
         return cls(Filelist.read(path))
 
     @classmethod
-    def load(cls, base: Path, filelist: str, symbols: dict[str, Symbol] | None = None) -> SvLibrary:
+    def load(cls, base: Path, filelist: str, symbols: dict[str, Symbol] | None = None,
+             stubs: dict[str, str] | None = None) -> SvLibrary:
         """The modules of a design ("" for none but the built-in parts)."""
-        return cls(Filelist.read(base / filelist) if filelist else Filelist(), symbols)
+        return cls(Filelist.read(base / filelist) if filelist else Filelist(), symbols, stubs)
+
+    def with_stubs(self, stubs: dict[str, str]) -> SvLibrary:
+        return SvLibrary(self.filelist, self.symbols, stubs) if stubs else self
 
     # -- compilation helpers -------------------------------------------------
 

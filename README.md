@@ -68,7 +68,7 @@ grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 
 | 部品 | 置き方 |
 |---|---|
-| ポート、定数、ネットラベル、反転線、分岐点、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
+| ポート、定数、ネットラベル、反転線、分岐点、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF、stub（まだ書いていないモジュール） | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
 | 自分の SV のモジュール | 図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグ |
 
 名前は `grtl generate` のときに `u_and`、`u_and2` … と自動で決まる。ポートと定数の名前はダブルクリックで変える。
@@ -114,6 +114,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
 | `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
+| `src/graphical_rtl/stubs.py` | stub（まだ書いていないモジュール） |
 | `src/graphical_rtl/symbols.py` | プロジェクトのシンボル（`symbols.drawio`） |
 | `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |
 | `src/graphical_rtl/refresh.py` | 下位モジュールの変更を図のピンと部品置き場に反映、部品の名前付け |

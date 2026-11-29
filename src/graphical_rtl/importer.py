@@ -32,6 +32,7 @@ from .schema import (
     Layout,
     LayoutRules,
     LogicNode,
+    StubNode,
     SvStyle,
     TopPort,
     WireLayout,
@@ -42,6 +43,7 @@ from .schema import (
 )
 from .route import route_tag
 from .standard import standard_hint
+from .stubs import Stub, parse_pin, stub_sv
 from .symbols import load_symbols
 from .svlib import SvError, SvLibrary
 from .tray import LAYER_ID, tray_members
@@ -104,6 +106,40 @@ def _describe(c: Cell | None) -> str:
 
 def load_library(base_dir: Path, filelist: str, symbols: str = "") -> SvLibrary:
     return SvLibrary.load(base_dir, filelist, load_symbols(base_dir, symbols))
+
+
+@dataclass
+class _Stubs:
+    pins: dict[str, str] = field(default_factory=dict[str, str])  # pin cell -> port name
+    bad: set[str] = field(default_factory=set[str])  # pin cells that say something else
+    by_cell: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
+    by_module: dict[str, tuple[dict[str, str], dict[str, int | str]]] = field(
+        default_factory=dict[str, tuple[dict[str, str], dict[str, int | str]]])
+
+
+def _read_stubs(cells: list[Cell], bad: Callable[..., None]) -> _Stubs:
+    """What the stubs of a diagram declare (inputs, then outputs, each from the top)."""
+    out = _Stubs()
+    for c in cells:
+        if c.grtl != "stub":
+            continue
+        ports: dict[str, str] = {}
+        pins = [p for p in cells if p.parent == c.id and p.grtl == "pin"]
+        pins.sort(key=lambda p: (p.attrs.get("dir") == "output", p.box.y if p.box is not None else 0))
+        for p in pins:
+            try:
+                name, decl = parse_pin(plain(p.attrs.get("port", "")), p.attrs.get("dir", "input"))
+            except ValueError as e:
+                bad(f"{plain(c.attrs.get('instance', ''))}: {e}", p.id)
+                out.bad.add(p.id)
+                continue
+            out.pins[p.id] = name
+            ports.setdefault(name, decl)
+        out.by_cell[c.id] = ports
+        params = {k[6:]: canon_param_value(v.strip()) for k, v in c.attrs.items()
+                  if k.startswith("param_") and v.strip()}
+        out.by_module.setdefault(plain(c.attrs.get("module", "")), (ports, params))
+    return out
 
 
 @dataclass
@@ -264,6 +300,8 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             lib = load_library(base_dir, filelist, symbols)
         except SvError as e:
             raise ImportFailed([str(e)]) from e
+    stubs = _read_stubs(cells, bad)
+    lib = lib.with_stubs({m: stub_sv(Stub(m, ports, params)) for m, (ports, params) in stubs.by_module.items()})
     mods = lib.modules
 
     # -- blocks and pins ---------------------------------------------------------
@@ -275,6 +313,8 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         inst = plain(c.attrs.get("instance", ""))
         module = c.attrs.get("module", "").strip()
+        if c.grtl == "stub":
+            module = plain(module)
         if not inst or not module:
             bad(f"{c.grtl} shape without 'instance' or 'module' attribute", c.id)
             continue
@@ -301,13 +341,16 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         if c.grtl != "pin":
             continue
         inst = inst_of_cell.get(c.parent or "")
+        if c.id in stubs.bad:
+            ends[c.id] = _End("other", cell=c.id)
+            continue
         if inst is None:
             if c.parent in blamed:
                 ends[c.id] = _End("other", cell=c.id)
             else:
-                bad("pin is not inside a block", c.id)
+                bad("pin is not inside a block (drop it on the stub it belongs to)", c.id)
             continue
-        port = c.attrs.get("port", "").strip()
+        port = stubs.pins.get(c.id) or c.attrs.get("port", "").strip()
         if not port:
             bad(f"{inst}: pin without 'port' attribute", c.id)
             continue
@@ -531,7 +574,12 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         order = [p.name for p in m.ports] if m else []
         connect = {p: sources[sink_of(inst, p)] for p in order if sink_of(inst, p) in sources}
         data = {"kind": kind, "module": module, "params": params, "connect": connect, "unused": unused}
-        nodes[inst] = LogicNode.model_validate(data) if kind == "logic" else BlockNode.model_validate(data)
+        if kind == "stub":
+            declared = stubs.by_cell.get(node_cell[inst], {})
+            data["connect"] = {p: sources[sink_of(inst, p)] for p in declared if sink_of(inst, p) in sources}
+            nodes[inst] = StubNode.model_validate({**data, "ports": declared})
+        else:
+            nodes[inst] = LogicNode.model_validate(data) if kind == "logic" else BlockNode.model_validate(data)
     for sink in sources:
         inst, _, port = sink.rpartition(".")
         if inst and inst in node_raw and mods.get(node_raw[inst][1]) is None:

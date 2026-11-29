@@ -17,6 +17,7 @@ from typing import cast
 from .check import Resolved, driver_key
 from .gates import Symbol
 from .junctions import add_dots
+from .stubs import pin_text
 from .route import Point, Wire, route_all, route_tag
 from .svlib import PortInfo
 from .drawio import (
@@ -51,6 +52,7 @@ from .schema import (
     LayoutRules,
     PinRef,
     PortRef,
+    StubNode,
     SvStyle,
     design_to_data,
     layout_to_data,
@@ -90,6 +92,8 @@ def node_dims(res: Resolved, name: str) -> tuple[int, int]:
     if symbol is not None:
         return symbol.w, symbol.h
     params = _node_label_params(res, name)
+    if isinstance(node, StubNode):
+        ins, outs = ([pin_text(p, node.ports.get(p, "input")) for p in x] for x in (ins, outs))
     w, h = node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
     return w, h
 
@@ -391,7 +395,8 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         m = res.modules[node.module]
         add_node(root, node.kind, iname, node.module,
                  {k: str(v) for k, v in node.params.items()}, [p.name for p in m.params],
-                 node.unused, list(res.pins[iname].values()), geo.nodes[iname], m.symbol)
+                 node.unused, list(res.pins[iname].values()), geo.nodes[iname], m.symbol,
+                 node.ports if isinstance(node, StubNode) else None)
 
     # -- constants -------------------------------------------------------------
     for sink, src in res.sinks.items():
@@ -472,8 +477,9 @@ def pin_rows(symbol: Symbol | None, pins: list[PortInfo]) -> dict[str, float]:
 
 def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[str, str],
              param_names: list[str], unused: list[str], pins: list[PortInfo], box: Box,
-             symbol: Symbol | None = None) -> None:
-    """A block / logic node with its pins (inputs left, outputs right)."""
+             symbol: Symbol | None = None, stub: dict[str, str] | None = None) -> None:
+    """A block / logic node with its pins (inputs left, outputs right). stub: the ports it
+    declares; they are written on the pins, where they can be changed."""
     attrs = {"grtl": kind, "instance": iname, "module": module}
     for pn in param_names:
         attrs[f"param_{pn}"] = params.get(pn, "")
@@ -481,7 +487,7 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
         attrs["unused"] = ", ".join(unused)
     shown = ", ".join(f"{k}=%param_{k}%" for k, v in params.items() if v != "")
     if symbol is None:
-        label = BLOCK_LABEL + (f" #({shown})" if shown else "") + "</font>"
+        label = BLOCK_LABEL + (f" #({shown})" if shown else "") + (" (stub)" if stub is not None else "") + "</font>"
         style = STYLE[kind]
     else:
         label = symbol.label
@@ -504,9 +510,13 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
             style = merge_style(style, STYLE["pin_unused"])
         if symbol is not None and pi.name in symbol.hidden:
             style = merge_style(style, "noLabel=1;")
+        if stub is not None:
+            style = merge_style(style, STYLE["pin_stub"])
         o = add_object(root, f"pin:{iname}.{pi.name}", "%port%",
-                       {"grtl": "pin", "port": pi.name, "dir": pi.direction},
-                       style, f"node:{iname}", Box(x, rows.get(pi.name, pin_offset(0)), PIN, PIN))
+                       {"grtl": "pin", "port": pin_text(pi.name, stub.get(pi.name, "input")) if stub else pi.name,
+                        "dir": pi.direction},
+                       style, f"node:{iname}", Box(x, rows.get(pi.name, pin_offset(0)), PIN, PIN),
+                       edits="port" if stub is not None else None)
         o.set("tooltip", pi.full_type)
 
 

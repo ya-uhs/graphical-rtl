@@ -22,8 +22,10 @@ from .schema import (
     Source,
     is_ident,
     parse_source,
+    parse_stub_port,
     sink_of,
 )
+from .stubs import Stub, stubs_of
 from .svlib import Direction, IfaceRef, InstSpec, ModuleInfo, PortInfo, SvLibrary
 
 
@@ -128,6 +130,23 @@ def did_you_mean(name: str, options: Iterable[str], what: str = "", hide: Iterab
     return f" ({what}: {', '.join(names[:12])}{', ...' if len(names) > 12 else ''})"
 
 
+def _not_as_declared(s: Stub, m: ModuleInfo) -> list[str]:
+    """How a module differs from the stub that stood for it."""
+    real = {p.name: p for p in m.ports}
+    out = [f"no port {n}" for n in s.ports if n not in real]
+    out += [f"new port {n}" for n in real if n not in s.ports]
+    for n, decl in s.ports.items():
+        p = real.get(n)
+        d, t = parse_stub_port(decl)
+        if p is None:
+            continue
+        if d is not None and p.direction != d:
+            out.append(f"{n} is an {p.direction}")
+        elif not s.params and " ".join(t.split()) not in (p.full_type, _norm_scalar(p)):
+            out.append(f"{n} is {p.full_type}")
+    return out
+
+
 def resolve(design: Design, lib: SvLibrary) -> Resolved:
     """Validate the design. Raises DesignError with every problem found."""
     issues: list[Issue] = []
@@ -152,6 +171,24 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 err(f"'{n}' is used both as {names[n]} and {kind}", f"{kind}:{n}")
             else:
                 names[n] = kind
+
+    # -- stubs -------------------------------------------------------------------
+    stubs, differ = stubs_of(design)
+    for iname, msg in differ:
+        err(f"{iname}: {msg}", f"node:{iname}")
+    for iname, node in design.nodes.items():
+        if node.kind != "stub":
+            if node.module in lib.stubs:
+                err(f"{iname}: '{node.module}' is only a stub: mark this one as a stub, too", f"node:{iname}")
+            continue
+        if not is_ident(node.module):
+            err(f"{iname}: '{node.module}' is not a valid module name", f"node:{iname}")
+        m = mods.get(node.module)
+        if node.module in lib.written and m is not None:
+            wrong = _not_as_declared(stubs[node.module], m)
+            if wrong:
+                err(f"{iname}: '{node.module}' is written by now (it is in the file list), and not as the "
+                    f"stub says: {', '.join(wrong)}", f"node:{iname}")
 
     # -- parameters ------------------------------------------------------------
     specs: dict[str, InstSpec] = {}

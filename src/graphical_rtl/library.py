@@ -19,6 +19,9 @@ from .drawio import (
     Box,
     add_object,
     compress,
+    HEADER,
+    PIN,
+    PITCH,
     decompress,
     geometry,
     const_size,
@@ -32,7 +35,7 @@ from .drawio import (
 from .export import add_node, rule_attrs
 from .gates import GATES, ORDER, default_instance
 from .schema import LayoutRules
-from .svlib import SvLibrary
+from .svlib import PortInfo, SvLibrary
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,31 @@ def generic_parts() -> list[Part]:
     return out
 
 
+def stub_parts() -> list[Part]:
+    """A block whose module is yet to be written, and more pins for it."""
+    out: list[Part] = []
+    model, root = new_model()
+    w, h = 160, HEADER + 2 * PITCH + 6
+    pins = [PortInfo("in", "input", "logic", 1), PortInfo("out", "output", "logic", 1)]
+    add_node(root, "stub", "u_stub?", "new_module", {}, [], [], pins, Box(0, 0, w, h), None,
+             {"in": "input logic", "out": "output logic"})
+    block = root.find("object")
+    mx = block.find("mxCell") if block is not None else None
+    assert block is not None and mx is not None
+    block.set("label", "%module%")  # typing on it names the module
+    block.set("placeholder", "module")
+    mx.set("style", merge_style(mx.get("style", ""), "editable=1;"))
+    out.append(Part("stub (module to be written)", model, w, h))
+    for direction, x in (("input", 0), ("output", 60)):
+        model, root = new_model()
+        style = merge_style(STYLE["pin_in" if direction == "input" else "pin_out"], STYLE["pin_stub"])
+        add_object(root, f"pin:new_{direction}", "%port%", {"grtl": "pin", "port": f"new_{direction}[7:0]",
+                                                          "dir": direction},
+                   style, "1", Box(x, 0, PIN, PIN), edits="port")
+        out.append(Part(f"{direction} pin of a stub (drop it on one)", model, 70, PIN))
+    return out
+
+
 def inverted_wire() -> Part:
     """A wire with an oval at the sink end."""
     model, root = new_model()
@@ -91,7 +119,7 @@ def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
     """One shape per module: the built-in parts, then those of the file list."""
     out: list[Part] = []
     builtin = [*(n for n in ORDER if n in lib.builtin), *sorted(set(lib.builtin) - set(ORDER))]
-    for name in [*builtin, *sorted(n for n in lib.modules if n not in lib.builtin)]:
+    for name in [*builtin, *sorted(n for n in lib.modules if n not in lib.builtin and n not in lib.stubs)]:
         m = lib.modules.get(name)
         if m is None:
             continue

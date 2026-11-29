@@ -22,6 +22,7 @@ from .drawio import (
     node_size,
     page_model,
     pin_offset,
+    plain,
     read_cells,
     read_pages,
     split_list,
@@ -33,7 +34,7 @@ from .svlib import ModuleInfo, SvLibrary
 from .tray import tray_members, tray_place, update_tray
 
 # Attributes that are names: a stray newline typed in Edit Data breaks the label.
-_NAMES = ("instance", "module", "name", "value", "top", "filelist")
+_NAMES = ("instance", "module", "name", "value", "port", "top", "filelist")
 
 
 def sources_of(text: str) -> tuple[str, str] | None:
@@ -80,7 +81,7 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
     wired = {end for c in cells if c.edge for end in (c.source, c.target) if end}
     for c in cells:
         module = c.attrs.get("module", "").strip()
-        m = lib.modules.get(module) if c.grtl in NODE_KINDS and c.id not in tray else None
+        m = lib.modules.get(module) if c.grtl in NODE_KINDS and c.grtl != "stub" and c.id not in tray else None
         if m is not None and c.box is not None:
             pins = [x for x in cells if x.parent == c.id and x.grtl in ("pin", "stale")]
             note = _refresh_block(cells_elem, c, pins, m, wired, keep_size or m.symbol is not None)
@@ -167,6 +168,8 @@ def _annotate(cells: list[Cell], tray: set[str]) -> list[str]:
         if c.id in tray or not inst.endswith("?"):
             continue
         base, n = inst.rstrip("?"), 1
+        if c.grtl == "stub" and base == "u_stub":
+            base = f"u_{plain(c.attrs.get('module', ''))}"
         name = base
         while name in used:
             n += 1

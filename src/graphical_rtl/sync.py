@@ -29,6 +29,7 @@ from .library import build_library, same_library
 from .refresh import refresh, sources_of, tray_place_of
 from .schema import Design, Layout, design_to_data, layout_to_data
 from .svlib import Filelist, SvError, SvLibrary
+from .stubs import stub_sv, stubs_of
 from .symbols import load_symbols, mark_untouched, read_drawings, write_symbols
 from .yamlio import YamlError, load, load_design, load_design_text, load_layout, rename_keys, write
 
@@ -141,7 +142,9 @@ def _renames(p: Paths, imp: Imported) -> dict[str, dict[str, str]]:
 
 
 def library_for(p: Paths, design: Design) -> SvLibrary:
-    return SvLibrary.load(p.base, design.filelist, load_symbols(p.base, design.symbols))
+    stubs, _ = stubs_of(design)
+    return SvLibrary.load(p.base, design.filelist, load_symbols(p.base, design.symbols),
+                          {m: stub_sv(s) for m, s in stubs.items()})
 
 
 def resolve_yaml(p: Paths) -> tuple[Resolved, SvLibrary]:
@@ -427,6 +430,19 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
             part.write_text(sv)
             log(f"generate: {part}")
         parts.append(part)
+    declared, _ = stubs_of(res.design)
+    for name, s in declared.items():
+        users = ", ".join(n for n, x in res.design.nodes.items() if x.kind == "stub" and x.module == name)
+        if name in lib.written:
+            log(f"warning: {users}: '{name}' is written by now (it is in the file list): make it kind: block")
+            continue
+        stub, sv = out_dir / "grtl_stubs" / f"{name}.sv", stub_sv(s, p.yaml.name)
+        stub.parent.mkdir(exist_ok=True)
+        if not stub.exists() or stub.read_text() != sv:
+            stub.write_text(sv)
+            log(f"generate: {stub}")
+        log(f"warning: {users}: '{name}' is a stub")
+        parts.append(stub)
     fl = out_dir / f"{res.design.top}.f"
     text = filelist_text(lib.filelist, out_dir, out, p.yaml.name, parts)
     if not fl.exists() or fl.read_text() != text:
