@@ -1,4 +1,4 @@
-"""Command line: grtl setup | new | open | generate | import | export | diff | check | library."""
+"""Command line: grtl setup | new | open | symbols | generate | import | export | diff | check | library."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .check import DesignError
 from .setup import print_setup, run_setup
-from .sync import ERRORS, Paths, SyncError, force, new_design, prepare_open, run_check, run_diff, run_generate, write_library
+from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, write_library
 
 
 def _log(msg: str) -> None:
@@ -110,6 +110,14 @@ def cmd_setup(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_symbols(a: argparse.Namespace) -> int:
+    path = add_symbols(Paths.for_design(Path(a.design)), list(a.module), _log)
+    if not a.no_open:
+        _log(f"opened {path}" if open_diagram(path) else f"could not start draw.io: open {path} yourself")
+        _log(f"after saving in draw.io: grtl open {a.design} (or grtl generate)")
+    return 0
+
+
 def cmd_open(a: argparse.Namespace) -> int:
     p = Paths.for_design(Path(a.design))
     if not p.yaml.exists() and not p.drawio.exists():
@@ -133,6 +141,12 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--logic", default="lg_*", help="modules drawn as logic nodes (default: lg_*)")
     n.add_argument("--no-open", action="store_true", help="only write the files")
     n.set_defaults(fn=cmd_new)
+
+    y = sub.add_parser("symbols", help="draw how the modules look: the project's own symbols")
+    y.add_argument("design", help="<top>.yaml (or <top>.drawio)")
+    y.add_argument("module", nargs="*", help="modules to add (default: all of the file list)")
+    y.add_argument("--no-open", action="store_true", help="only write the files")
+    y.set_defaults(fn=cmd_symbols)
 
     o = sub.add_parser("open", help="open the diagram in draw.io, up to date with the YAML "
                                     "(convert what you draw with generate)")

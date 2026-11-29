@@ -155,6 +155,8 @@ class Design(_Model):
     # File list of the lower-level modules (relative to the YAML file). Empty: the
     # design uses built-in parts only.
     filelist: str = ""
+    # draw.io file with the project's own symbols (relative to the YAML file).
+    symbols: str = ""
     # Module name globs offered as logic nodes in the generated shape library.
     logic_modules: list[str] = Field(default_factory=list[str])
     # How the generated SV is formatted.
@@ -360,6 +362,8 @@ def design_to_data(d: Design) -> dict[str, object]:
     out: dict[str, object] = {"top": d.top}
     if d.filelist:
         out["filelist"] = d.filelist
+    if d.symbols:
+        out["symbols"] = d.symbols
     if d.logic_modules:
         out["logic_modules"] = list(d.logic_modules)
     out["sv"] = d.sv.model_dump()

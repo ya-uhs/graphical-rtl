@@ -15,10 +15,11 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from .check import Resolved, driver_key
-from .gates import gate_of
+from .gates import Symbol
 from .route import Point, Wire, route_all, route_tag
 from .svlib import PortInfo
 from .drawio import (
+    LOCK,
     PIN,
     PITCH,
     PORT_H,
@@ -56,6 +57,7 @@ from .schema import (
 )
 
 PORT_GAP = 60
+BLOCK_LABEL = '<b>%instance%</b><br><font style="font-size:10px">%module%'
 LABEL_GAP = 10  # between a net label and its pin
 
 
@@ -83,9 +85,9 @@ def node_dims(res: Resolved, name: str) -> tuple[int, int]:
     pins = res.pins[name]
     ins = [p.name for p in pins.values() if p.direction == "input"]
     outs = [p.name for p in pins.values() if p.direction == "output"]
-    gate = gate_of(node.module, len(ins), len(outs))
-    if gate is not None:
-        return gate.w, gate.h
+    symbol = res.modules[node.module].symbol
+    if symbol is not None:
+        return symbol.w, symbol.h
     params = _node_label_params(res, name)
     w, h = node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
     return w, h
@@ -168,7 +170,7 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     # -- nodes -----------------------------------------------------------------
     rel_y: dict[str, float] = {}  # pin centre relative to its node's top
     for n in d.nodes:
-        rows = pin_rows(d.nodes[n].module, list(res.pins[n].values()))
+        rows = pin_rows(res.modules[d.nodes[n].module].symbol, list(res.pins[n].values()))
         for pn, y in rows.items():
             rel_y[f"{n}.{pn}"] = y + PIN / 2
 
@@ -359,7 +361,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
 
     # -- title -----------------------------------------------------------------
     assert geo.title is not None
-    attrs = {"grtl": "design", "top": d.top, "filelist": d.filelist,
+    attrs = {"grtl": "design", "top": d.top, "filelist": d.filelist, "symbols": d.symbols,
              "logic_modules": ", ".join(d.logic_modules)}
     label = "<b>%top%</b>"
     for k, v in d.parameters.items():
@@ -388,7 +390,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         m = res.modules[node.module]
         add_node(root, node.kind, iname, node.module,
                  {k: str(v) for k, v in node.params.items()}, [p.name for p in m.params],
-                 node.unused, list(res.pins[iname].values()), geo.nodes[iname])
+                 node.unused, list(res.pins[iname].values()), geo.nodes[iname], m.symbol)
 
     # -- constants -------------------------------------------------------------
     for sink, src in res.sinks.items():
@@ -446,19 +448,19 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
     return to_text(mxfile), lay
 
 
-def pin_rows(module: str, pins: list[PortInfo]) -> dict[str, float]:
+def pin_rows(symbol: Symbol | None, pins: list[PortInfo]) -> dict[str, float]:
     """Top edge of each pin, relative to its block."""
-    names = {k: [p.name for p in pins if p.direction == k] for k in ("input", "output")}
-    gate = gate_of(module, len(names["input"]), len(names["output"]))
+    if symbol is not None:
+        return {p: float(y) for p, y in symbol.rows}
     out: dict[str, float] = {}
-    for k, group in names.items():
-        ys = None if gate is None else gate.ins if k == "input" else gate.outs
-        out.update({n: pin_offset(i) if ys is None else float(ys[i]) for i, n in enumerate(group)})
+    for k in ("input", "output"):
+        out.update({p.name: pin_offset(i) for i, p in enumerate(x for x in pins if x.direction == k)})
     return out
 
 
 def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[str, str],
-             param_names: list[str], unused: list[str], pins: list[PortInfo], box: Box) -> None:
+             param_names: list[str], unused: list[str], pins: list[PortInfo], box: Box,
+             symbol: Symbol | None = None) -> None:
     """A block / logic node with its pins (inputs left, outputs right)."""
     attrs = {"grtl": kind, "instance": iname, "module": module}
     for pn in param_names:
@@ -466,16 +468,17 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
     if any(p.direction == "output" for p in pins):
         attrs["unused"] = ", ".join(unused)
     shown = ", ".join(f"{k}=%param_{k}%" for k, v in params.items() if v != "")
-    label = ('<b>%instance%</b><br><font style="font-size:10px">%module%'
-             + (f" #({shown})" if shown else "") + "</font>")
-    style = STYLE[kind]
-    gate = gate_of(module, sum(p.direction == "input" for p in pins),
-                   sum(p.direction == "output" for p in pins))
-    if gate is not None:  # the symbol says what it is
-        label = "%instance%" + (f" #({shown})" if shown else "")
-        style = merge_style(STYLE["gate"], gate.style)
+    if symbol is None:
+        label = BLOCK_LABEL + (f" #({shown})" if shown else "") + "</font>"
+        style = STYLE[kind]
+    else:
+        label = symbol.label
+        if shown and label.endswith(("%instance%", "%module%", "%module%</font>")):
+            tail = "</font>" if label.endswith("</font>") else ""
+            label = label.removesuffix(tail) + f" #({shown})" + tail
+        style = merge_style(symbol.style, "connectable=0;" + LOCK)
     add_object(root, f"node:{iname}", label, attrs, style, "1", box)
-    rows = pin_rows(module, pins)
+    rows = pin_rows(symbol, pins)
     for pi in pins:
         x = -PIN / 2 if pi.direction == "input" else box.w - PIN / 2
         style = STYLE["pin_in" if pi.direction == "input" else "pin_out"]
@@ -483,7 +486,7 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
             style = merge_style(style, STYLE["pin_if"])
         if pi.name in unused:
             style = merge_style(style, STYLE["pin_unused"])
-        if gate is not None and not gate.pin_names:
+        if symbol is not None and pi.name in symbol.hidden:
             style = merge_style(style, "noLabel=1;")
         o = add_object(root, f"pin:{iname}.{pi.name}", "%port%",
                        {"grtl": "pin", "port": pi.name, "dir": pi.direction},

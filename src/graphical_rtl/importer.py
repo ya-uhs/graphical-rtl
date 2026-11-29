@@ -41,6 +41,7 @@ from .schema import (
 )
 from .route import route_tag
 from .standard import standard_hint
+from .symbols import load_symbols
 from .svlib import SvError, SvLibrary
 from .tray import LAYER_ID, tray_members
 
@@ -100,8 +101,8 @@ def _describe(c: Cell | None) -> str:
     return c.style.get("operation") or c.style.get("shape", "").rpartition(".")[2]
 
 
-def load_library(base_dir: Path, filelist: str) -> SvLibrary:
-    return SvLibrary.load(base_dir, filelist)
+def load_library(base_dir: Path, filelist: str, symbols: str = "") -> SvLibrary:
+    return SvLibrary.load(base_dir, filelist, load_symbols(base_dir, symbols))
 
 
 def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Imported:
@@ -161,6 +162,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     dc = designs[0]
     top = dc.attrs.get("top", "").strip()
     filelist = dc.attrs.get("filelist", "").strip()
+    symbols = dc.attrs.get("symbols", "").strip()
     if not top:
         raise ImportFailed([f"design shape needs a 'top' attribute  [cell: {dc.id}]"])
     parameters: dict[str, int] = {}
@@ -175,7 +177,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     sv_style = _read_sv(dc, bad)
     if lib is None:
         try:
-            lib = load_library(base_dir, filelist)
+            lib = load_library(base_dir, filelist, symbols)
         except SvError as e:
             raise ImportFailed([str(e)]) from e
     mods = lib.modules
@@ -439,6 +441,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     design = Design(
         top=top,
         filelist=filelist,
+        symbols=symbols,
         sv=sv_style,
         logic_modules=split_list(dc.attrs.get("logic_modules", "")),
         parameters=parameters,

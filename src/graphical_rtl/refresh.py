@@ -25,7 +25,6 @@ from .drawio import (
     read_pages,
     split_list,
 )
-from .gates import gate_of
 from .library import generic_parts, module_parts
 from .schema import NODE_KINDS, LayoutRules
 from .svlib import ModuleInfo, SvLibrary
@@ -35,12 +34,12 @@ from .tray import tray_members, tray_place, update_tray
 _NAMES = ("instance", "module", "name", "value", "top", "filelist")
 
 
-def filelist_of(text: str) -> str | None:
-    """The file list named on the diagram's title box ("" if it names none)."""
+def sources_of(text: str) -> tuple[str, str] | None:
+    """The file list and the symbols named on the diagram's title box ("" for none)."""
     pages = read_pages(text)
     for c in read_cells(page_model(pages[0])) if pages else []:
         if c.grtl == "design":
-            return c.attrs.get("filelist", "").strip()
+            return c.attrs.get("filelist", "").strip(), c.attrs.get("symbols", "").strip()
     return None
 
 
@@ -54,7 +53,7 @@ def tray_place_of(text: str) -> tuple[float, float] | None:
 
 
 def refresh(text: str, lib: SvLibrary, annotate: bool = False,
-            place: tuple[float, float] | None = None) -> tuple[str, list[str]]:
+            place: tuple[float, float] | None = None, keep_size: bool = False) -> tuple[str, list[str]]:
     """The diagram with its pins and parts tray matching the modules, and what was
     changed. annotate: also give parts that have no name yet ("u_and?") one."""
     root = ET.fromstring(text)
@@ -74,9 +73,9 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
     for c in cells:
         module = c.attrs.get("module", "").strip()
         m = lib.modules.get(module) if c.grtl in NODE_KINDS and c.id not in tray else None
-        if m is not None and c.box is not None and gate_of(module, len(m.inputs), len(m.outputs)) is None:
+        if m is not None and c.box is not None:
             pins = [x for x in cells if x.parent == c.id and x.grtl in ("pin", "stale")]
-            note = _refresh_block(cells_elem, c, pins, m, wired)
+            note = _refresh_block(cells_elem, c, pins, m, wired, keep_size or m.symbol is not None)
             if note:
                 notes.append(f"{c.attrs.get('instance', '').strip()} ({m.name}): {note}")
     design = next((c for c in cells if c.grtl == "design"), None)
@@ -137,7 +136,7 @@ def _tidy_names(cells: ET.Element) -> list[str]:
 
 
 def _refresh_block(cells: ET.Element, block: Cell, pins: list[Cell], m: ModuleInfo,
-                   wired: set[str]) -> str:
+                   wired: set[str], fixed: bool) -> str:
     assert block.box is not None
     ports = {p.name: p for p in m.ports}
     live: dict[str, Cell] = {}
@@ -203,6 +202,8 @@ def _refresh_block(cells: ET.Element, block: Cell, pins: list[Cell], m: ModuleIn
     w, h = node_size(block.grtl or "block", block.attrs.get("instance", ""), m.name,
                      names["input"], names["output"])
     width, height = max(block.box.w, float(w)), max(block.box.h, float(h))
+    if fixed:  # a symbol: as wide as it was drawn, and only as high as it has to be
+        width, height = block.box.w, block.box.h
     for side, there in sides.items():
         x = -PIN / 2 if side == "input" else width - PIN / 2
         taken = {round(c.box.y) for c in there if c.box is not None}

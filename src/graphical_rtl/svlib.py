@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import shlex
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from collections.abc import Iterable
 from typing import Any, Literal, cast
@@ -17,7 +17,7 @@ from typing import Any, Literal, cast
 import pyslang
 from pyslang import ast, parsing, syntax
 
-from .gates import builtin_files
+from .gates import Symbol, builtin_files, builtin_symbol
 
 Direction = Literal["input", "output", "inout"]
 
@@ -93,6 +93,8 @@ class ModuleInfo:
     name: str
     params: list[ParamInfo]
     ports: list[PortInfo]
+    # How it is drawn (None: a plain block).
+    symbol: Symbol | None = None
 
     def port(self, name: str) -> PortInfo | None:
         return next((p for p in self.ports if p.name == name), None)
@@ -256,8 +258,9 @@ def port_connections(inst: ast.InstanceSymbol) -> list[ast.PortConnection]:
 
 
 class SvLibrary:
-    def __init__(self, filelist: Filelist):
+    def __init__(self, filelist: Filelist, symbols: dict[str, Symbol] | None = None):
         self.filelist = filelist
+        self.symbols = symbols or {}
         self.sm = pyslang.SourceManager()
         pp = parsing.PreprocessorOptions()
         pp.additionalIncludePaths = [str(d) for d in filelist.incdirs]
@@ -282,9 +285,9 @@ class SvLibrary:
         return cls(Filelist.read(path))
 
     @classmethod
-    def load(cls, base: Path, filelist: str) -> SvLibrary:
+    def load(cls, base: Path, filelist: str, symbols: dict[str, Symbol] | None = None) -> SvLibrary:
         """The modules of a design ("" for none but the built-in parts)."""
-        return cls(Filelist.read(base / filelist) if filelist else Filelist())
+        return cls(Filelist.read(base / filelist) if filelist else Filelist(), symbols)
 
     # -- compilation helpers -------------------------------------------------
 
@@ -362,8 +365,11 @@ class SvLibrary:
                 if inst is None or n in self._module_errors:
                     continue
                 try:
-                    mods[n] = ModuleInfo(n, _params(inst),
-                                         [_port_info(p, self._interfaces) for p in _ports(inst)])
+                    m = ModuleInfo(n, _params(inst), [_port_info(p, self._interfaces) for p in _ports(inst)])
+                    own = self.symbols.get(n)
+                    symbol = (own.fit([p.name for p in m.inputs], [p.name for p in m.outputs]) if own is not None
+                              else builtin_symbol(n, [p.name for p in m.ports]))
+                    mods[n] = replace(m, symbol=symbol)
                 except SvError as e:
                     self._module_errors[n] = str(e)
             self._modules = mods

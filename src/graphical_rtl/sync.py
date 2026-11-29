@@ -19,16 +19,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from .check import DesignError, Resolved, resolve
+from .check import DesignError, Resolved, did_you_mean, logic_module, resolve
 from .diff import Change, annotate, diff_designs
 from .drawio import read_names, read_stamp
 from .export import auto_layout, export_drawio
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
 from .library import build_library, same_library
-from .refresh import filelist_of, refresh, tray_place_of
+from .refresh import refresh, sources_of, tray_place_of
 from .schema import Design, Layout, design_to_data, layout_to_data
 from .svlib import Filelist, SvError, SvLibrary
+from .symbols import load_symbols, mark_untouched, read_drawings, write_symbols
 from .yamlio import YamlError, load, load_design, load_design_text, load_layout, rename_keys, write
 
 Log = Callable[[str], None]
@@ -90,6 +91,7 @@ def _save_state(p: Paths) -> None:
     text = p.drawio.read_text() if p.drawio.exists() else None
     state["stamp"] = read_stamp(text) if text is not None else None
     state["names"] = read_names(text) if text is not None else {}
+    state["symbols"] = _symbols_used(p)
     try:  # what both sides had: tells later which side changed what
         state["design"] = design_to_data(load_design(p.yaml))
     except YamlError:
@@ -139,7 +141,7 @@ def _renames(p: Paths, imp: Imported) -> dict[str, dict[str, str]]:
 
 
 def library_for(p: Paths, design: Design) -> SvLibrary:
-    return SvLibrary.load(p.base, design.filelist)
+    return SvLibrary.load(p.base, design.filelist, load_symbols(p.base, design.symbols))
 
 
 def resolve_yaml(p: Paths) -> tuple[Resolved, SvLibrary]:
@@ -237,16 +239,42 @@ def _what_differs(p: Paths, imp: Imported, diffs: list[str]) -> str:
     return "\n".join(lines + [f"  {d}" for d in diffs if d not in known])
 
 
+def _refresh_symbols(p: Paths, filelist: str, symbols: str, log: Log) -> None:
+    """The pins of the project's symbols follow the modules, too."""
+    path = p.base / symbols
+    if not symbols or not path.is_file():
+        return
+    old = path.read_text()
+    _drawn, untouched = read_drawings(old)
+    text, notes = refresh(old, SvLibrary.load(p.base, filelist), keep_size=True)
+    if notes:
+        path.write_text(mark_untouched(text, untouched) if untouched else text)
+        for n in notes:
+            log(f"update: {path.name}: {n}")
+
+
+def _symbols_used(p: Paths) -> str:
+    """Fingerprint of the symbols that the design's diagram is drawn with."""
+    try:
+        design = load_design(p.yaml)
+        symbols = load_symbols(p.base, design.symbols)
+    except (YamlError, SvError):
+        return ""
+    used = sorted({n.module for n in design.nodes.values()} & set(symbols))
+    return hashlib.sha1(repr([(m, symbols[m]) for m in used]).encode()).hexdigest()[:12] if used else ""
+
+
 def refresh_diagram(p: Paths, log: Log, annotate: bool = False) -> None:
     """Follow the lower modules: give the blocks of the diagram the pins they have now."""
     if not p.drawio.exists():
         return
     old = p.drawio.read_text()
     try:
-        filelist = filelist_of(old)
-        if filelist is None:
+        sources = sources_of(old)
+        if sources is None:
             return
-        text, notes = refresh(old, SvLibrary.load(p.base, filelist), annotate)
+        _refresh_symbols(p, *sources, log)
+        text, notes = refresh(old, SvLibrary.load(p.base, sources[0], load_symbols(p.base, sources[1])), annotate)
     except (ET.ParseError, ValueError, SvError):
         return  # reported when the diagram or the modules are used
     if not notes:
@@ -331,6 +359,9 @@ def sync(p: Paths, log: Log) -> str:
             action = "export"
         else:
             action = "import" if _modules_moved_on(p, log) else "none"
+    if action != "export" and state.get("symbols", "") != _symbols_used(p):
+        do_export(p, log)  # both sides are in step now: draw it with the new symbols
+        action = action if action == "import" else "export"
     _save_state(p)
     return action
 
@@ -357,7 +388,9 @@ def prepare_open(p: Paths, log: Log) -> None:
     refresh_diagram(p, log)
     state, cur = _load_state(p), _hashes(p)
     yaml_changed = (cur["yaml"], cur["layout"]) != (state.get("yaml"), state.get("layout"))
-    if cur["drawio"] is None or (yaml_changed and cur["drawio"] == state.get("drawio")):
+    in_step = cur["drawio"] == state.get("drawio")
+    new_look = bool(state) and state.get("symbols", "") != _symbols_used(p)
+    if cur["drawio"] is None or (in_step and (yaml_changed or new_look)):
         do_export(p, log)
         _save_state(p)
     elif cur["yaml"] is None:
@@ -487,6 +520,36 @@ def new_design(path: Path, filelist: Path | None, logic: list[str], log: Log) ->
           YAML_HEADER)
     log(f"new: {p.yaml} ({'parts from ' + rel if rel else 'built-in parts only: no file list'})")
     return p
+
+
+def add_symbols(p: Paths, modules: list[str], log: Log) -> Path:
+    """Draw modules in the project's symbols file (made if there is none)."""
+    if p.drawio.exists() and _load_state(p).get("drawio") != _sha(p.drawio):
+        raise SyncError(f"{p.drawio.name} has edits that are not converted yet: run `grtl generate {p.yaml}` first")
+    design = load_design(p.yaml)
+    name = design.symbols or "symbols.drawio"
+    path = p.base / name
+    plain = SvLibrary.load(p.base, design.filelist)
+    unknown = [m for m in modules if m not in plain.modules]
+    if unknown:
+        raise SyncError("\n".join(f"no module '{m}'" + did_you_mean(m, plain.modules, "modules", hide=plain.builtin)
+                                  for m in unknown))
+    old = path.read_text() if path.exists() else None
+    if old is not None:
+        read_drawings(old)
+    logic = {m for m in plain.modules if m in plain.builtin or logic_module(design, m)}
+    text, added = write_symbols(old, plain, modules or sorted(set(plain.modules) - set(plain.builtin)), logic)
+    if text != old:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    log(f"symbols: {path}" + (f": added {', '.join(added)}" if added else ""))
+    if not design.symbols:
+        write(p.yaml, design_to_data(design.model_copy(update={"symbols": name})), YAML_HEADER)
+        log(f"symbols: {p.yaml.name}: symbols: {name}")
+    if p.drawio.exists():
+        do_export(p, log)
+        _save_state(p)
+    return path
 
 
 def run_generate(path: Path, out_dir: Path, log: Log) -> Path:

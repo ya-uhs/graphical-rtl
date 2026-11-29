@@ -29,7 +29,7 @@ from .drawio import (
     title_size,
 )
 from .export import add_node, rule_attrs
-from .gates import ORDER, default_instance, gate_of
+from .gates import GATES, ORDER, default_instance
 from .schema import LayoutRules
 from .svlib import SvLibrary
 
@@ -92,14 +92,13 @@ def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
         logic = name in lib.builtin or any(fnmatch.fnmatchcase(name, p) for p in logic_modules)
         kind = "logic" if logic else "block"
         inst = default_instance(name)
-        ins = [p.name for p in m.inputs]
-        outs = [p.name for p in m.outputs]
-        gate = gate_of(name, len(ins), len(outs))
-        w, h = (gate.w, gate.h) if gate is not None else node_size(kind, inst, name, ins, outs)
+        s = m.symbol
+        w, h = (s.w, s.h) if s is not None else node_size(
+            kind, inst, name, [p.name for p in m.inputs], [p.name for p in m.outputs])
         model, root = new_model()
-        add_node(root, kind, inst, name, {}, [p.name for p in m.params], [], m.ports, Box(0, 0, w, h))
-        out.append(Part(name, model, w, h, 20 if gate is not None else 0,
-                        "gates" if gate is not None else "registers" if name in lib.builtin else "modules"))
+        add_node(root, kind, inst, name, {}, [p.name for p in m.params], [], m.ports, Box(0, 0, w, h), s)
+        out.append(Part(name, model, w, h, s.below if s is not None else 0,
+                        "modules" if name not in lib.builtin else "gates" if name in GATES else "registers"))
     return out
 
 

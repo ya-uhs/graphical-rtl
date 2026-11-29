@@ -201,11 +201,10 @@ def test_built_in_parts_do_what_they_say(tmp_path: Path) -> None:
 def test_every_symbol_fits_its_module() -> None:
     lib = SvLibrary(Filelist())
     assert set(ORDER) == set(builtin_files()) == set(lib.builtin) and set(GATES) <= set(ORDER)
-    for name, g in GATES.items():
-        m = lib.modules[name]
-        assert (len(g.ins), len(g.outs)) == (len(m.inputs), len(m.outputs))
+    for name, s in GATES.items():
+        assert {p for p, _ in s.rows} == {p.name for p in lib.modules[name].ports} and lib.modules[name].symbol == s
         # pins on the routing grid (10 px)
-        assert all((y + 5) % 10 == 0 for y in (*g.ins, *g.outs)) and max((*g.ins, *g.outs)) + 10 <= g.h
+        assert all((y + 5) % 10 == 0 and 0 <= y <= s.h - 10 for _, y in s.rows)
 
 
 def test_own_module_of_the_same_name_wins(tmp_path: Path) -> None:

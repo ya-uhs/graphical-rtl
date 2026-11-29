@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <object id="grtl:design" label="&lt;b&gt;%top%&lt;/b&gt;&lt;br&gt;H_ACTIVE = %param_H_ACTIVE%&lt;br&gt;V_ACTIVE = %param_V_ACTIVE%" placeholders="1" grtl="design" top="vpipe_core" filelist="vpipe_if.f" logic_modules="lg_*" param_H_ACTIVE="16" param_V_ACTIVE="8" rule_net_labels="" rule_port_order="pin" rule_column_gap="200" rule_row_gap="80" rule_bend_cost="40" rule_cross_cost="120" rule_parts="modules" rule_colors="" sv_net_name="{inst}__{port}" sv_indent="2" sv_align="true" sv_params="inline" sv_default_nettype_none="false" sv_header="" grtl_base="57158dcd7631">
+        <object id="grtl:design" label="&lt;b&gt;%top%&lt;/b&gt;&lt;br&gt;H_ACTIVE = %param_H_ACTIVE%&lt;br&gt;V_ACTIVE = %param_V_ACTIVE%" placeholders="1" grtl="design" top="vpipe_core" filelist="vpipe_if.f" symbols="" logic_modules="lg_*" param_H_ACTIVE="16" param_V_ACTIVE="8" rule_net_labels="" rule_port_order="pin" rule_column_gap="200" rule_row_gap="80" rule_bend_cost="40" rule_cross_cost="120" rule_parts="modules" rule_colors="" sv_net_name="{inst}__{port}" sv_indent="2" sv_align="true" sv_params="inline" sv_default_nettype_none="false" sv_header="" grtl_base="57158dcd7631">
           <mxCell style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="60" y="-160" width="320" height="56" as="geometry" />
           </mxCell>

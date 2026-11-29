@@ -108,20 +108,20 @@ def title_size(params: int) -> tuple[int, int]:
 # ---------------------------------------------------------------------------
 
 _FIXED = "resizable=0;rotatable=0;"
-_LOCK = "editable=0;" + _FIXED
+LOCK = "editable=0;" + _FIXED
 STYLE = {
     "block": "rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
-    "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + _LOCK,
+    "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + LOCK,
     "logic": "rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
-    "fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;" + _LOCK,
+    "fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;" + LOCK,
     "gate": "html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;"
-    "verticalLabelPosition=bottom;verticalAlign=top;" + _LOCK,
+    "verticalLabelPosition=bottom;verticalAlign=top;" + LOCK,
     "pin_in": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;"
-    "spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;" + _LOCK,
+    "spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;" + LOCK,
     "pin_out": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;"
-    "spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;" + _LOCK,
+    "spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;" + LOCK,
     # A port that the module does not have any more, with a wire still on it.
     "pin_stale": "fillColor=#f8cecc;strokeColor=#b85450;fontColor=#b85450;dashed=1;",
     "pin_unused": "fillColor=#cccccc;fontColor=#999999;",
@@ -135,7 +135,7 @@ STYLE = {
     "const": "rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;"
     "fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];" + _FIXED,
     "design": "text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;"
-    "spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;" + _LOCK,
+    "spacingLeft=4;strokeColor=#999999;dashed=1;connectable=0;" + LOCK,
     "wire": "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
     "exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;"
     "startArrow=none;endArrow=block;endFill=1;endSize=4;",

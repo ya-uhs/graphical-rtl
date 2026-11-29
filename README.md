@@ -79,6 +79,7 @@ draw.io 標準の図形（Electrical など）は絵なので、回路には使�
 | `grtl setup` | 標準の部品を draw.io の左パネルに登録する（1回だけ） |
 | `grtl new <top>` | 新しい設計を作って開く |
 | `grtl open <top>.yaml` | 図を YAML に合わせてから draw.io で開く。未変換の図は上書きしない |
+| `grtl symbols <top>.yaml` | 下位モジュールの見た目（プロジェクトのシンボル）を draw.io で描く |
 | `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
 | `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
@@ -113,6 +114,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
 | `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
+| `src/graphical_rtl/symbols.py` | プロジェクトのシンボル（`symbols.drawio`） |
 | `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |
 | `src/graphical_rtl/refresh.py` | 下位モジュールの変更を図のピンと部品置き場に反映、部品の名前付け |
 | `src/graphical_rtl/route.py` | 図形を避ける配線（A* と引き直し） |
@@ -131,7 +133,7 @@ error: vpipe_top.drawio: cannot import:
 - トップのパラメータに依存するポート幅（検出してエラーにする）
 - 配線の引き直しは export 時だけ。draw.io でブロックを動かすと、既存の折れ点は動かないので線が図形に被ることがある → `grtl generate` のあと `grtl export`
 - 自動配線は1本ずつ経路探索して数回引き直す方式で、交差がゼロになるとは限らない。多いときは `rules`（ネットラベル、間隔、コスト）で調整する（[docs/usage.md](docs/usage.md#レイアウトのルール)）
-- draw.io 上でライブラリ図形のスタイル（色など）を変えても保存されない（装飾＝ライブラリ外の図形は保存される）
+- 図の中のブロック1個だけの色や形を変えても、図を作り直すと戻る。モジュールごとの見た目は `grtl symbols` で変える
 
 ## 開発・動作確認用（使うだけなら不要）
 
