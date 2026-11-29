@@ -289,10 +289,10 @@
             <mxGeometry x="2185" y="2" width="50" height="16" as="geometry" />
           </mxCell>
         </object>
-        <mxCell id="wire:m_axis" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=none;endFill=1;endSize=4;strokeWidth=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis" target="port:m_axis">
+        <mxCell id="wire:m_axis" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=none;endFill=1;endSize=4;strokeWidth=4;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis" target="port:m_axis">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:stats" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.stats" target="port:stats">
+        <mxCell id="wire:stats" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.stats" target="port:stats">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="wire:u_sel_and.a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="port:cfg_use_tpg" target="pin:u_sel_and.a">

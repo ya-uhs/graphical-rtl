@@ -135,6 +135,11 @@ def test_gates_are_renamed_by_typing(tmp_path: Path) -> None:
     assert sync(p, _quiet) == "none"
 
 
+def test_arrow_ends_at_the_edge_of_an_output_port(p: Paths) -> None:
+    wires = [c for c in _cells(p).values() if c.edge and (c.target or "").startswith("port:")]
+    assert wires and all(c.style["entryPerimeter"] == "0" for c in wires)
+
+
 def test_generate_tidy(p: Paths) -> None:
     before = _cells(p)["wire:u_bright.s_axis_tdata"].points
     box = _cells(p)["node:u_bright"].box

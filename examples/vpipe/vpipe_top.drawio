@@ -557,19 +557,19 @@
         <mxCell id="wire:s_axis_tready" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_mux.s0_axis_tready" target="label:s_axis_tready">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:m_axis_tdata" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tdata" target="port:m_axis_tdata">
+        <mxCell id="wire:m_axis_tdata" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tdata" target="port:m_axis_tdata">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:m_axis_tvalid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tvalid" target="port:m_axis_tvalid">
+        <mxCell id="wire:m_axis_tvalid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tvalid" target="port:m_axis_tvalid">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:m_axis_tuser" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tuser" target="port:m_axis_tuser">
+        <mxCell id="wire:m_axis_tuser" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tuser" target="port:m_axis_tuser">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:m_axis_tlast" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tlast" target="port:m_axis_tlast">
+        <mxCell id="wire:m_axis_tlast" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.m_axis_tlast" target="port:m_axis_tlast">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="wire:stats" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.stats" target="port:stats">
+        <mxCell id="wire:stats" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;strokeWidth=2;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="pin:u_stats.stats" target="port:stats">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="wire:u_sel_and.a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;endArrow=block;endFill=1;endSize=4;jumpStyle=arc;jumpSize=8;" edge="1" parent="1" source="port:cfg_use_tpg" target="pin:u_sel_and.a">

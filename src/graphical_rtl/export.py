@@ -446,6 +446,8 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
             points = routes.get(sink, [])
             if points:  # tagged, so that an untouched automatic route is not saved
                 style = merge_style(style, f"{ROUTE_TAG}={route_tag(points)};")
+        if target.startswith("port:"):  # end at the edge, not inside the notch
+            style = merge_style(style, "entryPerimeter=0;")
         if lay.rules.jumps:
             style = merge_style(style, "jumpStyle=arc;jumpSize=8;")
         c = ET.SubElement(root, "mxCell", {"id": f"wire:{sink}", "style": style, "edge": "1",
