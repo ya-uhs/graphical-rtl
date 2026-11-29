@@ -350,7 +350,7 @@ def read_names(text: str) -> dict[str, str]:
         if c.grtl == "port":
             out[c.id] = f"port:{plain(c.attrs.get('name', ''))}"
         elif "instance" in c.attrs:
-            out[c.id] = f"node:{c.attrs['instance'].strip()}"
+            out[c.id] = f"node:{plain(c.attrs['instance'])}"
     return out
 
 

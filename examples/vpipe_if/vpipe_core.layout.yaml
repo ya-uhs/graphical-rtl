@@ -3,13 +3,13 @@
 # rules: how export draws the diagram. Edit freely, then `grtl generate`
 # (`grtl export --relayout` to place everything again). See docs/usage.md.
 rules:
-  net_labels: []
+  net_labels: [clk, rst_n]
   port_order: pin
   column_gap: 200
   row_gap: 80
   bend_cost: 40
   cross_cost: 120
-  colors: {}
+  colors: {clk: '#e07000', rst_n: '#7e3fbf'}
   parts: modules
 title: {x: 60, y: -160}
 nodes:
@@ -30,3 +30,14 @@ ports:
   s_axis: {x: 60, y: 142}
   m_axis: {x: 2600, y: -18}
   stats: {x: 2600, y: 2}
+labels:
+  u_sel_reg.clk: {x: 795, y: 122}
+  u_sel_reg.rst_n: {x: 785, y: 142}
+  u_tpg.clk: {x: 245, y: 332}
+  u_tpg.rst_n: {x: 235, y: 352}
+  u_bright.clk: {x: 1475, y: 62}
+  u_bright.rst_n: {x: 1465, y: 82}
+  u_oreg.clk: {x: 1835, y: 22}
+  u_oreg.rst_n: {x: 1825, y: 42}
+  u_stats.clk: {x: 2195, y: -18}
+  u_stats.rst_n: {x: 2185, y: 2}

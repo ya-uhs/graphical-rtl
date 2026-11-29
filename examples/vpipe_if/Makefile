@@ -15,7 +15,8 @@ sim:
 	verilator --binary -j 0 --timing -Wno-fatal -Wno-lint -Wno-style \
 	  --top-module tb_vpipe -f vpipe_if.f $(TOP_SV) rtl/shell/vpipe_top.sv ../vpipe/tb/tb_vpipe.sv \
 	  --Mdir $(BUILD) -o sim
-	$(BUILD)/sim
+	$(BUILD)/sim | tee $(BUILD)/sim.log
+	@grep -q '^PASS$$' $(BUILD)/sim.log  # the testbench always ends with $$finish
 
 clean:
 	rm -rf build

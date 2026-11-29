@@ -20,11 +20,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y verilator
       - run: uv sync
       - run: make check
+      - run: make check DESIGN=examples/vpipe_if/vpipe_core.yaml
       - run: make test
       - run: make typecheck
       - name: Review diagram (pull requests)
         if: github.event_name == 'pull_request'
-        run: uv run grtl diff examples/vpipe/vpipe_top.yaml --rev origin/${{ github.base_ref }} -o gen
+        run: |
+          for d in examples/*/*.drawio; do
+            y="${d%.drawio}.yaml"
+            git cat-file -e "origin/${{ github.base_ref }}:$y" 2>/dev/null || continue
+            uv run grtl diff "$y" --rev "origin/${{ github.base_ref }}" -o gen
+          done
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:

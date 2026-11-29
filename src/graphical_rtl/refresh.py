@@ -11,6 +11,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from .drawio import (
+    INVERT_MARK,
     PIN,
     STYLE,
     Cell,
@@ -69,6 +70,7 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
     tray = tray_members(cells)
     if annotate:
         notes += _annotate(cells, tray)
+        notes += _turn_wires(cells, tray)
     wired = {end for c in cells if c.edge for end in (c.source, c.target) if end}
     for c in cells:
         module = c.attrs.get("module", "").strip()
@@ -94,6 +96,60 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
         pages[0].append(model)
     ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode") + "\n", notes
+
+
+def _role(c: Cell | None) -> str:
+    """"driver" or "sink": what a shape is to a wire ("" if that is not certain)."""
+    if c is None:
+        return ""
+    direction = c.attrs.get("dir", "")
+    if c.grtl == "const":
+        return "driver"
+    if c.grtl == "pin" and direction in ("input", "output"):
+        return "driver" if direction == "output" else "sink"
+    if c.grtl == "port" and direction in ("input", "output"):
+        return "driver" if direction == "input" else "sink"
+    return ""
+
+
+_ENDS = (("exitX", "entryX"), ("exitY", "entryY"), ("exitDx", "entryDx"), ("exitDy", "entryDy"),
+         ("exitPerimeter", "entryPerimeter"))
+
+
+def _turn_wires(cells: list[Cell], tray: set[str]) -> list[str]:
+    """Wires drawn from the input to the output: turn them round, so that the arrow
+    points the way the signal goes."""
+    by_id = {c.id: c for c in cells}
+    turned = 0
+    for e in cells:
+        if not e.edge or e.id in tray:
+            continue
+        if (_role(by_id.get(e.source or "")), _role(by_id.get(e.target or ""))) != ("sink", "driver"):
+            continue
+        mx = e.elem if e.elem.tag == "mxCell" else e.elem.find("mxCell")
+        if mx is None:
+            continue
+        mx.set("source", e.target or "")
+        mx.set("target", e.source or "")
+        style = dict(e.style)
+        for a, b in _ENDS:
+            va, vb = style.pop(a, None), style.pop(b, None)
+            if vb is not None:
+                style[a] = vb
+            if va is not None:
+                style[b] = va
+        # The bubble of an inverted wire stays at the input.
+        bubble = style.get("startArrow") == INVERT_MARK
+        for k in ("startArrow", "startFill", "startSize", "endArrow", "endFill", "endSize"):
+            style.pop(k, None)
+        style.update({"endArrow": INVERT_MARK, "endFill": "0", "endSize": "8"} if bubble
+                     else {"startArrow": "none", "endArrow": "block", "endFill": "1", "endSize": "4"})
+        mx.set("style", "".join(f"{k}={v};" if v else f"{k};" for k, v in style.items()))
+        arr = mx.find("mxGeometry/Array[@as='points']")
+        if arr is not None:
+            arr[:] = list(reversed(list(arr)))
+        turned += 1
+    return [f"turned {turned} wire{'s' if turned > 1 else ''} round"] if turned else []
 
 
 def _annotate(cells: list[Cell], tray: set[str]) -> list[str]:

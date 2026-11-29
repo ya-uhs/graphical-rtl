@@ -168,6 +168,7 @@ def write_symbols(old: str | None, lib: SvLibrary, modules: list[str], logic: se
                 mx.set("parent", f"symbol:{name}")
             else:
                 e.attrib.pop("unused", None)
+                e.attrib.pop("placeholder", None)  # here typing changes the label itself
             # Here, unlike in a diagram, everything may be changed.
             style = [x for x in mx.get("style", "").split(";") if x and x.split("=")[0] not in _BEHAVIOUR]
             extra = ["container=1", "collapsible=0", "recursiveResize=0"] if e.get("port") is None else ["resizable=0"]

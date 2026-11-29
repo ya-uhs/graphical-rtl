@@ -477,7 +477,11 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
             tail = "</font>" if label.endswith("</font>") else ""
             label = label.removesuffix(tail) + f" #({shown})" + tail
         style = merge_style(symbol.style, "connectable=0;" + LOCK)
-    add_object(root, f"node:{iname}", label, attrs, style, "1", box)
+    # Where only the name is shown, it can be typed on the shape.
+    only_name = label == "%instance%"
+    if only_name:
+        style = merge_style(style, "editable=1;")
+    add_object(root, f"node:{iname}", label, attrs, style, "1", box, edits="instance" if only_name else None)
     rows = pin_rows(symbol, pins)
     for pi in pins:
         x = -PIN / 2 if pi.direction == "input" else box.w - PIN / 2

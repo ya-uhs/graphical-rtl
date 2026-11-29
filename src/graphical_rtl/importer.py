@@ -189,7 +189,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     for c in cells:
         if c.grtl not in NODE_KINDS:
             continue
-        inst = c.attrs.get("instance", "").strip()
+        inst = plain(c.attrs.get("instance", ""))
         module = c.attrs.get("module", "").strip()
         if not inst or not module:
             bad(f"{c.grtl} shape without 'instance' or 'module' attribute", c.id)
@@ -420,7 +420,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         return abs_xy(by_id[cid])
 
     ports: dict[str, TopPort] = {}
-    for name in sorted(port_cell, key=lambda n: (pos(port_cell[n])[1], pos(port_cell[n])[0])):
+    # New ports: inputs first, then outputs, each from the top (a port the YAML has
+    # already keeps its place there).
+    for name in sorted(port_cell, key=lambda n: (port_raw[n][0] == "output", pos(port_cell[n])[1],
+                                                 pos(port_cell[n])[0])):
         direction, ptype = port_raw[name]
         ports[name] = TopPort.model_validate(
             {"dir": direction, "type": ptype, "from": sources.get(name) if direction == "output" else None}

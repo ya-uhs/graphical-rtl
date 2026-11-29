@@ -552,9 +552,12 @@ def add_symbols(p: Paths, modules: list[str], log: Log) -> Path:
     return path
 
 
-def run_generate(path: Path, out_dir: Path, log: Log) -> Path:
+def run_generate(path: Path, out_dir: Path, log: Log, tidy: bool = False) -> Path:
+    """tidy: also draw the diagram again (wires routed anew, everything where it is)."""
     p = Paths.for_design(path)
-    sync(p, log)
+    if sync(p, log) != "export" and tidy:
+        do_export(p, log)
+        _save_state(p)
     write_library(p, log)
     return generate(p, out_dir, log)
 

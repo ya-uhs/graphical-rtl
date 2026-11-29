@@ -80,7 +80,7 @@ draw.io 標準の図形（Electrical など）は絵なので、回路には使�
 | `grtl new <top>` | 新しい設計を作って開く |
 | `grtl open <top>.yaml` | 図を YAML に合わせてから draw.io で開く。未変換の図は上書きしない |
 | `grtl symbols <top>.yaml` | 下位モジュールの見た目（プロジェクトのシンボル）を draw.io で描く |
-| `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
+| `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査）。`--tidy` で図も描き直す（線の引き直し） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
 | `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
 | `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
@@ -144,7 +144,7 @@ brew install uv && uv sync  # 開発環境（Makefile は uv を使う）
 brew install verilator      # 5.054 で確認
 make generate               # grtl generate と同じ
 make lint                   # 生成した SV を Verilator で lint
-make sim                    # vpipe の TB を実行 → 出力の PASS / FAIL を見る（終了コードは FAIL でも 0）
+make sim                    # vpipe の TB を実行（PASS でなければ失敗する）
 make check                  # grtl check + lint
 make tidy / make relayout   # generate のあと export / export --relayout
 make test                   # pytest（往復一致・golden との接続一致・lint・TB を含む）

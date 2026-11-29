@@ -28,7 +28,7 @@ def _report(e: Exception) -> None:
 
 
 def cmd_generate(a: argparse.Namespace) -> int:
-    run_generate(Path(a.design), Path(a.out), _log)
+    run_generate(Path(a.design), Path(a.out), _log, tidy=bool(a.tidy))
     return 0
 
 
@@ -156,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("generate", help="sync YAML/draw.io (whichever changed), then generate and check SV")
     g.add_argument("design", help="<top>.yaml (or <top>.drawio)")
     g.add_argument("-o", "--out", default="gen", help="output directory (default: gen)")
+    g.add_argument("--tidy", action="store_true", help="also draw the diagram again (routes the wires anew)")
     g.set_defaults(fn=cmd_generate)
 
     i = sub.add_parser("import", help="draw.io -> YAML, overwriting the YAML side")
