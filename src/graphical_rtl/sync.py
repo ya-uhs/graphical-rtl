@@ -88,6 +88,10 @@ def _save_state(p: Paths) -> None:
     text = p.drawio.read_text() if p.drawio.exists() else None
     state["stamp"] = read_stamp(text) if text is not None else None
     state["names"] = read_names(text) if text is not None else {}
+    try:  # what both sides had: tells later which side changed what
+        state["design"] = design_to_data(load_design(p.yaml))
+    except YamlError:
+        pass
     p.state.write_text(json.dumps(state, indent=2) + "\n")
 
 
@@ -100,6 +104,17 @@ def _load_state(p: Paths) -> dict[str, str | None]:
         return {}
     items = cast(dict[str, object], data).items()
     return {k: v for k, v in items if isinstance(v, str)}
+
+
+def _load_base(p: Paths) -> Design | None:
+    """The connections as of the last sync, if recorded."""
+    try:
+        data: object = json.loads(p.state.read_text())
+        if isinstance(data, dict):
+            return Design.model_validate(cast(dict[str, object], data).get("design"))
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def _renames(p: Paths, imp: Imported) -> dict[str, dict[str, str]]:
@@ -206,6 +221,19 @@ def same_as_yaml(p: Paths, imp: Imported) -> list[str]:
     return diffs
 
 
+def _what_differs(p: Paths, imp: Imported, diffs: list[str]) -> str:
+    """Both sides changed: which changed what, as far as that can be told."""
+    current, base = load_design(p.yaml), _load_base(p)
+    sides = ([(f"changed in {p.yaml.name}:", diff_designs(base, current)),
+              (f"changed in {p.drawio.name}:", diff_designs(base, imp.design))] if base is not None
+             else [(f"{p.drawio.name}, compared with {p.yaml.name}:", diff_designs(current, imp.design))])
+    lines: list[str] = []
+    for title, changes in sides:
+        lines += [f"  {title}", *([f"    {c}" for c in changes] or ["    (no connections)"])]
+    known = {f"connections: '{k}' differs" for k in ("nodes", "ports", "parameters")}
+    return "\n".join(lines + [f"  {d}" for d in diffs if d not in known])
+
+
 def check_not_stale(p: Paths, state: dict[str, str | None], imp: Imported) -> None:
     """Refuse a diagram saved from a copy older than the last export.
 
@@ -260,9 +288,9 @@ def sync(p: Paths, log: Log) -> str:
                        else "both changed since the last sync")
                 raise SyncError(
                     f"{p.yaml.name} and {p.drawio.name} differ and {why}:\n"
-                    + "\n".join(f"  {d}" for d in diffs)
+                    + _what_differs(p, imp, diffs)
                     + f"\nKeep one side: `grtl import {p.drawio}` (draw.io wins) or "
-                    f"`grtl export {p.yaml}` (YAML wins)."
+                    f"`grtl export {p.yaml}` (YAML wins). The other side is kept as .bak."
                 )
             action = "none"
         elif drawio_changed:
@@ -277,6 +305,26 @@ def sync(p: Paths, log: Log) -> str:
             action = "none"
     _save_state(p)
     return action
+
+
+def prepare_open(p: Paths, log: Log) -> None:
+    """Before the diagram is opened: bring it up to date with the YAML. Never the other
+    way round (that is `generate`), and never over edits that are not converted yet."""
+    state, cur = _load_state(p), _hashes(p)
+    yaml_changed = (cur["yaml"], cur["layout"]) != (state.get("yaml"), state.get("layout"))
+    if cur["drawio"] is None or (yaml_changed and cur["drawio"] == state.get("drawio")):
+        do_export(p, log)
+        _save_state(p)
+    elif cur["yaml"] is None:
+        log(f"note: {p.drawio.name} is not converted yet")
+    elif cur["drawio"] != state.get("drawio"):
+        if yaml_changed and not same_as_yaml(p, read_drawio(p)):  # e.g. a fresh clone
+            _save_state(p)
+        else:
+            log(f"note: {p.drawio.name} has edits that are not converted yet"
+                + (f", and {p.yaml.name} changed too" if yaml_changed and state else ""))
+    if p.yaml.exists():
+        write_library(p, log)
 
 
 def generate(p: Paths, out_dir: Path, log: Log) -> Path:
@@ -438,10 +486,20 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
 
 def force(path: Path, direction: str, log: Log, relayout: bool = False) -> None:
     p = Paths.for_design(path)
+    state, cur = _load_state(p), _hashes(p)
+    files = {"yaml": p.yaml, "layout": p.layout} if direction == "import" else {"drawio": p.drawio}
+    # Edits that the other side does not have yet are about to be lost.
+    unsynced = {k: f.read_bytes() for k, f in files.items()
+                if cur[k] is not None and cur[k] != state.get(k)}
     if direction == "import":
         do_import(p, log)
     else:
         do_export(p, log, relayout)
+    for k, old in unsynced.items():
+        if files[k].read_bytes() != old:
+            bak = files[k].with_name(files[k].name + ".bak")
+            bak.write_bytes(old)
+            log(f"note: {files[k].name} had edits that were not converted: kept as {bak.name}")
     _save_state(p)
 
 

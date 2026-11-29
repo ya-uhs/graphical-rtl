@@ -1,4 +1,4 @@
-"""Command line: grtl new | open | generate | import | export | diff | check | library | watch."""
+"""Command line: grtl new | open | generate | import | export | diff | check | library."""
 
 from __future__ import annotations
 
@@ -7,11 +7,10 @@ import os
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from .check import DesignError
-from .sync import ERRORS, Paths, SyncError, force, new_design, run_check, run_diff, run_generate, write_library
+from .sync import ERRORS, Paths, SyncError, force, new_design, prepare_open, run_check, run_diff, run_generate, write_library
 
 
 def _log(msg: str) -> None:
@@ -74,68 +73,38 @@ def open_diagram(drawio: Path) -> bool:
     return False
 
 
-def _watch(p: Paths, out: Path, then: str | None = None, opening: bool = False) -> int:
-    """Generate now and whenever a file changes. `opening`: also open the diagram
-    once there is one (even if it has errors: that is where they get fixed)."""
-    files = [p.yaml, p.layout, p.drawio]
-    opened = False
-
-    def stamp() -> tuple[float, ...]:
-        return tuple(f.stat().st_mtime if f.exists() else 0.0 for f in files)
-
-    def log(msg: str) -> None:
-        _log(msg)
-        if opened and msg.startswith("export:"):
-            _log(f"reopen {p.drawio.name} in draw.io, or click its 'file changed' bar: "
-                 "it was rebuilt from the YAML")
-
-    last: tuple[float, ...] | None = None
-    _log(f"watching {', '.join(f.name for f in files)} (Ctrl-C to stop)")
+def _open(p: Paths) -> int:
+    """Bring the diagram up to date with the YAML, open it, and return. What is drawn
+    is converted by `grtl generate`, not here."""
     try:
-        while True:
-            s = stamp()
-            if s != last:
-                time.sleep(0.3)  # let the editor finish writing
-                s = stamp()
-                try:
-                    run_generate(p.yaml, out, log)
-                    if then:
-                        subprocess.run(then, shell=True, check=False)
-                except ERRORS as e:
-                    _report(e)
-                last = stamp()  # include our own writes
-                if opening and not opened and p.drawio.exists():
-                    opened = True
-                    if open_diagram(p.drawio):
-                        _log(f"opened {p.drawio} (save it there: the YAML and the SV follow)")
-                        _log(f"shapes to draw with: File > Open Library > {p.base / (p.stem + '.lib.xml')}")
-                    else:
-                        _log(f"could not start draw.io: open {p.drawio} yourself")
-                _log("-- waiting for changes --")
-            time.sleep(0.5)
-    except KeyboardInterrupt:
-        return 0
-
-
-def cmd_watch(a: argparse.Namespace) -> int:
-    """Also the polling fallback for `make watch` without entr and inotifywait."""
-    return _watch(Paths.for_design(Path(a.design)), Path(a.out), then=a.then)
+        prepare_open(p, _log)
+    except ERRORS as e:
+        _report(e)
+        if not p.drawio.exists():
+            return 1  # otherwise open it all the same: that is where it gets fixed
+    if not open_diagram(p.drawio):
+        _log(f"could not start draw.io: open {p.drawio} yourself")
+    else:
+        _log(f"opened {p.drawio}")
+    _log(f"shapes to draw with: File > Open Library > {p.base / (p.stem + '.lib.xml')}")
+    _log(f"after saving in draw.io: grtl generate {p.yaml}")
+    return 0
 
 
 def cmd_new(a: argparse.Namespace) -> int:
     p = new_design(Path(a.design), Path(a.filelist) if a.filelist else None,
                    [str(x) for x in a.logic.split(",") if x], _log)
     if a.no_open:
-        run_generate(p.yaml, Path(a.out), _log)
+        prepare_open(p, _log)
         return 0
-    return _watch(p, Path(a.out), opening=True)
+    return _open(p)
 
 
 def cmd_open(a: argparse.Namespace) -> int:
     p = Paths.for_design(Path(a.design))
     if not p.yaml.exists() and not p.drawio.exists():
         raise SyncError(f"no such design: neither {p.yaml} nor {p.drawio} exists")
-    return _watch(p, Path(a.out), opening=True)
+    return _open(p)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -147,13 +116,11 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--filelist", help="file list of the lower modules (default: the only .f file there)")
     n.add_argument("--logic", default="lg_*", help="modules drawn as logic nodes (default: lg_*)")
     n.add_argument("--no-open", action="store_true", help="only write the files")
-    n.add_argument("-o", "--out", default="gen", help="output directory (default: gen)")
     n.set_defaults(fn=cmd_new)
 
-    o = sub.add_parser("open", help="open the diagram in draw.io and keep the YAML and the SV "
-                                    "in step with it (Ctrl-C to stop)")
+    o = sub.add_parser("open", help="open the diagram in draw.io, up to date with the YAML "
+                                    "(convert what you draw with generate)")
     o.add_argument("design", help="<top>.yaml (or <top>.drawio)")
-    o.add_argument("-o", "--out", default="gen", help="output directory (default: gen)")
     o.set_defaults(fn=cmd_open)
 
     g = sub.add_parser("generate", help="sync YAML/draw.io (whichever changed), then generate and check SV")
@@ -188,12 +155,6 @@ def main(argv: list[str] | None = None) -> int:
     lb = sub.add_parser("library", help="write <top>.lib.xml, the draw.io shapes for the modules (also done by generate)")
     lb.add_argument("design")
     lb.set_defaults(fn=cmd_library)
-
-    w = sub.add_parser("watch", help="regenerate whenever the YAML or the diagram changes")
-    w.add_argument("design")
-    w.add_argument("-o", "--out", default="gen")
-    w.add_argument("--then", help="shell command to run after each generate (e.g. 'make lint')")
-    w.set_defaults(fn=cmd_watch)
 
     a = ap.parse_args(argv)
     try:

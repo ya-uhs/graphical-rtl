@@ -17,3 +17,7 @@ examples/*/build/
 # draw.io drafts and backups
 .$*.dtmp
 .$*.bkp
+
+# grtl import/export: the side that was overwritten
+*.drawio.bak
+*.yaml.bak

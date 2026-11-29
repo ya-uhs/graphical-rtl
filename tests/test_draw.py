@@ -30,14 +30,14 @@ def parts(tmp_path: Path) -> Path:
 
 
 def _new(d: Path, *args: str) -> int:
-    return main(["new", str(d / "my_top"), "--no-open", "-o", str(d / "gen"), *args])
+    return main(["new", str(d / "my_top"), "--no-open", *args])
 
 
 def test_new(parts: Path) -> None:
     assert _new(parts) == 0
     p = Paths.for_design(parts / "my_top.yaml")
     assert p.yaml.exists() and p.drawio.exists() and (parts / "my_top.lib.xml").exists()
-    assert "module my_top (" in (parts / "gen" / "my_top.sv").read_text()
+    assert not (parts / "gen").exists()  # generating is explicit
     run_check(p.yaml, parts / "gen", _quiet)
 
 

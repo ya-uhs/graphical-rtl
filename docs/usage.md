@@ -119,7 +119,7 @@ sv:
   改名しても YAML での位置とコメント、SV のポート順は変わらない
 - **図形は属性 `grtl` で判別する**（形や色は見ない）。draw.io の標準の図形には属性がないので「装飾」になり、SV には出ない。
   部品でない図形どうしの線や、どこにもつながっていない線は、import のたびに `warning:` で知らせる
-- **図を開いている間に YAML が変わったとき**：draw.io に「ファイルが変更されました」と出る。帯をクリックするか、保存時に「マージ」を選ぶと取り込まれる。
+- **図を開いている間に YAML から図が作り直されたとき**：draw.io に「ファイルが変更されました」と出る。帯をクリックするか、保存時に「マージ」を選ぶと取り込まれる。
   「上書き」を選ぶと古い図が保存され、`grtl` はそれを import せずに止まる（[古い図での上書きを防ぐ](#古い図での上書きを防ぐ)）
 
 | 図形 | 属性 |
@@ -175,7 +175,7 @@ rules:
   全体を置き直すには `grtl generate` のあと `grtl export --relayout`（ルール・装飾は残し、座標と手で付けた折れ点を捨てて置き直す）
 - draw.io でルールを変えた場合は、import で `layout.yaml` に入り、次の export（`grtl export`）で反映される
 
-## 同期（`grtl generate` / `grtl open`）
+## 同期（`grtl generate`）
 
 `.<top>.sync.json` のハッシュと比べて、
 
@@ -186,7 +186,10 @@ rules:
 | YAML（接続 or 配置）だけ | export（配置のない図形は自動配置し、`layout.yaml` にも書く。入力ポートは左端・出力ポートは右端の列） |
 | 両方 / 記録なし | 図を読み込んで YAML と比較。同じなら記録だけ更新、違えばエラーで止める |
 
-そのあと SV を生成して pyslang で検査する。`grtl open` は最初と、どれかのファイルが保存されるたびに、これを行う。
+そのあと SV を生成して pyslang で検査する。
+
+`grtl open` は図を開く前に YAML → 図 だけを行う。図 → YAML は行わず、図に未変換の変更があれば上書きせずに知らせる。
+`grtl import` / `grtl export` で、相手に反映されていない変更を上書きするときは、元のファイルを `.bak` に残す。
 
 ### 古い図での上書きを防ぐ
 
@@ -217,5 +220,3 @@ YAML が正しい、図と YAML が一致している（`grtl generate` 忘れ�
 `make check` はこれに Verilator の lint を足したもの（開発用）。
 `.github/workflows/check.yml` は push / プルリクエストごとに `make check` / `make test` / `make typecheck` を回し、
 プルリクエストでは変更の図（`*.diff.drawio`）を成果物として残す。
-
-開発用の `make watch` は `entr` → `inotifywait` → Python のポーリング（`grtl watch`）の順に使えるものを使う。

@@ -34,8 +34,14 @@ pip install -e .
 grtl open examples/vpipe/vpipe_top.yaml
 ```
 
-図が draw.io で開き、保存するたびに YAML と `gen/vpipe_top.sv` に反映される（終わるときは Ctrl-C）。
-YAML を直接（または AI が）編集した場合も反映される。このとき draw.io に「ファイルが変更されました」と出るので、その帯をクリックする（開き直してもよい）。
+図が draw.io で開く（コマンドはすぐ終わる）。描いて保存したら、YAML と SV に変換する。
+
+```sh
+grtl generate examples/vpipe/vpipe_top.yaml   # → vpipe_top.yaml と gen/vpipe_top.sv
+```
+
+変換は `grtl generate` を実行したときだけ行う。YAML を直接（または AI が）編集した場合も同じコマンドで、図と SV に反映される。
+そのとき図を開いていれば、draw.io に「ファイルが変更されました」と出るので、その帯をクリックする（開き直してもよい）。
 
 新しく描き始めるときは、下位の SV を並べたファイルリスト（`my.f`）を用意して
 
@@ -49,20 +55,19 @@ draw.io の標準の図形（Electrical など）は回路として扱わない�
 | コマンド | 内容 |
 |---|---|
 | `grtl new <top>` | 新しい設計を作って開く |
-| `grtl open <top>.yaml` | 図を開き、保存のたびに反映する |
-| `grtl generate <top>.yaml` | 1回だけ反映する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
+| `grtl open <top>.yaml` | 図を YAML に合わせてから draw.io で開く。未変換の図は上書きしない |
+| `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
 | `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
 | `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
 | `grtl import <top>.drawio` | 図を採用して YAML を書き換える |
-| `grtl watch <top>.yaml` | `open` と同じ反映を、図を開かずに行う |
 | `grtl library <top>.yaml` | 部品ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
 
 SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
 
 図を開いたまま YAML が変わり、古い図を保存してしまった場合は、YAML 側の変更を上書きせずに止まる。
 前回の同期以降に図と YAML の **両方** が変わっていて内容が違うときも、何も書き換えずに止まる。
-`grtl import`（図を採用）か `grtl export`（YAML を採用）で選ぶ。
+どちらで何を変えたかが表示されるので、`grtl import`（図を採用）か `grtl export`（YAML を採用）で選ぶ。採用しなかった側は `.bak` に残る。
 
 ### エラーの例
 
@@ -104,7 +109,7 @@ error: vpipe_top.drawio: cannot import:
 
 ## 開発・動作確認用（使うだけなら不要）
 
-Makefile は、このツール自体の開発と、サンプルの動作確認のためのもの。Verilator が要るのは `lint` / `sim` / `check` / `watch` と `test` の一部だけ。
+Makefile は、このツール自体の開発と、サンプルの動作確認のためのもの。Verilator が要るのは `lint` / `sim` / `check` と `test` の一部だけ。
 
 ```sh
 brew install uv && uv sync  # 開発環境（Makefile は uv を使う）
@@ -113,7 +118,6 @@ make generate               # grtl generate と同じ
 make lint                   # 生成した SV を Verilator で lint
 make sim                    # vpipe の TB を実行 → 出力の PASS / FAIL を見る（終了コードは FAIL でも 0）
 make check                  # grtl check + lint
-make watch                  # 保存のたびに generate + lint
 make tidy / make relayout   # generate のあと export / export --relayout
 make test                   # pytest（往復一致・golden との接続一致・lint・TB を含む）
 make typecheck              # pyright (strict)

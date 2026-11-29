@@ -21,7 +21,7 @@
 - IDの安定化：ブロック＝インスタンス名、線＝入力側の（インスタンス, ポート）
 - draw.ioの図形ライブラリは、下位SVのポートから自動生成（ピン付き）。図形のカスタム属性にinstance/module/portを持たせる。入力ピンは左、出力ピンは右
 - `make generate`：前回同期時のハッシュと比べて、変更された側から変換する（draw.io→YAML、またはYAML→draw.io）。両方変更されていればエラーで止める。その後SV生成と検査
-- `make watch`：.drawioの保存を検知してgenerate＋lintを自動実行（entr/inotifywait）
+- `grtl open`：図をYAMLに合わせてからdraw.ioで開き、すぐ戻る。図→YAML/SVの変換は`generate`で明示的に行う（保存を検知した自動変換はしない）
 - importは曖昧なものを推測しない：浮いた線、属性のない図形、未接続ピン、幅の不一致はエラー。エラーには図形IDも出す
 - ライブラリ外の図形（テキスト、枠など）は「装飾」として配置ファイルに保存し、往復で消さない
 - 想定する作業ループ：draw.ioを編集 → `make generate`（YAML/SV生成）→ `make sim` で動作確認
