@@ -308,6 +308,33 @@ import したら元に戻ってしまう YAML 側の変更を一覧で示す。d
 削除したブロック・ポートは凡例の枠に列挙する。比べるのは接続だけで、配置の変更は含めない。git を使わずにファイル同士を比べるなら
 `grtl diff <top>.yaml --base old.yaml`。
 
+## AI に書かせる（`grtl skill`）
+
+`grtl skill` は、AI 向けのスキル（[Agent Skills](https://agentskills.io) 形式）を、実行したフォルダの `.claude/skills/grtl/` に書き出す。
+設計のリポジトリの一番上で実行し、git に入れる。
+
+- `SKILL.md`：手順、守ること、エラーの読み方。`reference.md`：YAML の書式（このファイルの該当する節と同じ内容）
+- 内容は入っている `grtl` の版のもの。`grtl` を更新したら、もう一度実行する
+- 手で書き足していたファイルは、`.bak` に残してから置き換える。プロジェクト独自の決まりは、別のスキルか CLAUDE.md に書くとよい
+- Claude Code 以外の置き場所には `grtl skill --to <フォルダ>`
+
+### モジュールの一覧（`grtl modules`）
+
+下位の SV を開かなくても接続を書けるように、ファイルリストのモジュールの説明（モジュールのすぐ上のコメント）、パラメータ、ポートを出す。
+標準の部品も1行ずつ出る。何も書き換えない。
+
+```
+$ grtl modules vpipe_top.yaml axis_mux2
+axis_mux2 #(DW = 24)
+  // axis_mux2: 2:1 AXI4-Stream selector (combinational)
+  //   sel = 0 -> s0, sel = 1 -> s1. Change sel only between frames.
+  input  sel             logic
+  input  s0_axis_tdata   logic [DW-1:0]  (24 bits)
+  ...
+```
+
+幅の `(24 bits)` は、パラメータが既定値のときのもの。新しい設計で YAML がまだ無ければ、ファイルリストを渡す（`grtl modules my.f`）。
+
 ## CI（`grtl check`）
 
 `grtl check <top>.yaml` はファイルを書き換えずに（生成 SV だけは書く）次を確かめ、1つでも問題があれば失敗する：

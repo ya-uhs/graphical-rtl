@@ -1,4 +1,5 @@
-"""Command line: grtl setup | new | open | symbols | generate | import | export | diff | check | library."""
+"""Command line: grtl setup | new | open | modules | symbols | generate | import | export | diff | check |
+library | skill."""
 
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from pathlib import Path
 
 from .check import DesignError
 from .setup import print_setup, run_setup
-from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, write_library
+from .skill import write_skill
+from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, show_modules, write_library
 
 
 def _log(msg: str) -> None:
@@ -50,6 +52,17 @@ def cmd_diff(a: argparse.Namespace) -> int:
 
 def cmd_check(a: argparse.Namespace) -> int:
     run_check(Path(a.design), Path(a.out), _log)
+    return 0
+
+
+def cmd_modules(a: argparse.Namespace) -> int:
+    show_modules(Path(a.design), list(a.module), _log)
+    return 0
+
+
+def cmd_skill(a: argparse.Namespace) -> int:
+    for line in write_skill(Path(a.to)):
+        _log(line)
     return 0
 
 
@@ -142,6 +155,11 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--no-open", action="store_true", help="only write the files")
     n.set_defaults(fn=cmd_new)
 
+    m = sub.add_parser("modules", help="list the modules that can be used, with their parameters and ports")
+    m.add_argument("design", help="<top>.yaml, or a file list (.f)")
+    m.add_argument("module", nargs="*", help="only these modules")
+    m.set_defaults(fn=cmd_modules)
+
     y = sub.add_parser("symbols", help="draw how the modules look: the project's own symbols")
     y.add_argument("design", help="<top>.yaml (or <top>.drawio)")
     y.add_argument("module", nargs="*", help="modules to add (default: all of the file list)")
@@ -186,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
     lb = sub.add_parser("library", help="write <top>.lib.xml, the draw.io shapes for the modules (also done by generate)")
     lb.add_argument("design")
     lb.set_defaults(fn=cmd_library)
+
+    sk = sub.add_parser("skill", help="put a skill for AI assistants into this project (.claude/skills/grtl)")
+    sk.add_argument("--to", default=".claude/skills", help="skills directory (default: .claude/skills)")
+    sk.set_defaults(fn=cmd_skill)
 
     a = ap.parse_args(argv)
     try:

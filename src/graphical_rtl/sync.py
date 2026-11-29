@@ -26,6 +26,7 @@ from .export import auto_layout, export_drawio
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
 from .library import build_library, same_library
+from .modules import list_modules
 from .refresh import refresh, sources_of, tray_place_of
 from .schema import Design, Layout, design_to_data, layout_to_data
 from .svlib import Filelist, SvError, SvLibrary
@@ -512,6 +513,31 @@ def write_library(p: Paths, log: Log) -> Path:
         out.write_text(text)
         log(f"library: {out.name} ({len(lib.modules)} modules)")
     return out
+
+
+def library_of(path: Path) -> SvLibrary:
+    """The modules of a design, or of a file list that has no design yet. The design may
+    be unfinished: what it connects does not matter here."""
+    if path.suffix == ".f":
+        return SvLibrary.from_filelist(path)
+    p = Paths.for_design(path)
+    if not p.yaml.exists() and not p.drawio.exists():
+        raise SyncError(f"no such design: neither {p.yaml} nor {p.drawio} exists")
+    if not p.yaml.exists():
+        sources = sources_of(p.drawio.read_text())
+        return SvLibrary.load(p.base, sources[0] if sources else "")
+    return library_for(p, load_design(p.yaml))
+
+
+def show_modules(path: Path, only: list[str], log: Log) -> None:
+    lib = library_of(path)
+    unknown = [m for m in only if m not in lib.modules]
+    if unknown:
+        raise SyncError("\n".join(
+            f"'{m}' cannot be used: {lib.module_error(m)}" if lib.module_error(m)
+            else f"no module '{m}'" + did_you_mean(m, lib.modules, "modules", hide=lib.builtin) for m in unknown))
+    for line in list_modules(lib, only):
+        log(line)
 
 
 def new_design(path: Path, filelist: Path | None, logic: list[str], log: Log) -> Paths:

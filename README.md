@@ -79,6 +79,8 @@ draw.io 標準の図形（Electrical など）は絵なので、回路には使�
 | `grtl setup` | 標準の部品を draw.io の左パネルに登録する（1回だけ） |
 | `grtl new <top>` | 新しい設計を作って開く |
 | `grtl open <top>.yaml` | 図を YAML に合わせてから draw.io で開く。未変換の図は上書きしない |
+| `grtl modules <top>.yaml` | 使えるモジュールの一覧（説明・パラメータ・ポート）。名前を続けるとそれだけ。`.f` も渡せる |
+| `grtl skill` | AI 向けのスキルを、今のフォルダの `.claude/skills/grtl/` に置く |
 | `grtl symbols <top>.yaml` | 下位モジュールの見た目（プロジェクトのシンボル）を draw.io で描く |
 | `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査）。`--tidy` で図も描き直す（線の引き直し） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
@@ -92,6 +94,17 @@ SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
 図を開いたまま YAML が変わり、古い図を保存してしまった場合は、YAML 側の変更を上書きせずに止まる。
 前回の同期以降に図と YAML の **両方** が変わっていて内容が違うときも、何も書き換えずに止まる。
 どちらで何を変えたかが表示されるので、`grtl import`（図を採用）か `grtl export`（YAML を採用）で選ぶ。採用しなかった側は `.bak` に残る。
+
+### AI に書かせる
+
+設計のリポジトリで一度、次を実行して git に入れておく。
+
+```sh
+grtl skill        # .claude/skills/grtl/ に置く
+```
+
+Claude Code などの AI が、YAML の書き方・手順・やってはいけないこと（エラーを消すためだけの `unused` や stub など）を知った状態で
+接続を書く。人は `grtl diff` と図でレビューする（[docs/usage.md](docs/usage.md#ai-に書かせるgrtl-skill)）。
 
 ### エラーの例
 
@@ -114,6 +127,8 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
 | `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
+| `src/graphical_rtl/modules.py` | モジュールの一覧（`grtl modules`） |
+| `src/graphical_rtl/skill.py` / `skills/` | AI 向けのスキル（`grtl skill`） |
 | `src/graphical_rtl/stubs.py` | stub（まだ書いていないモジュール） |
 | `src/graphical_rtl/symbols.py` | プロジェクトのシンボル（`symbols.drawio`） |
 | `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |

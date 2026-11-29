@@ -45,6 +45,8 @@ class PortInfo:
     is_enum: bool = False
     # Set for an SV interface port: `type` is then "<interface>.<modport>".
     iface: IfaceRef | None = None
+    # The type as the module declares it, where that depends on its parameters ("logic [DW-1:0]").
+    declared: str = field(default="", compare=False)
 
     @property
     def full_type(self) -> str:
@@ -95,6 +97,8 @@ class ModuleInfo:
     ports: list[PortInfo]
     # How it is drawn (None: a plain block).
     symbol: Symbol | None = None
+    # The comment above the module.
+    doc: tuple[str, ...] = ()
 
     def port(self, name: str) -> PortInfo | None:
         return next((p for p in self.ports if p.name == name), None)
@@ -175,7 +179,45 @@ def _port_info(p: ast.PortSymbol | ast.InterfacePortSymbol,
     t = p.type
     tname, unpacked, is_enum = _type_info(t)
     width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
-    return PortInfo(p.name, _DIRS.get(p.direction, "inout"), tname, width, unpacked, is_enum)
+    return PortInfo(p.name, _DIRS.get(p.direction, "inout"), tname, width, unpacked, is_enum,
+                    declared=_declared(p, unpacked))
+
+
+def _declared(p: ast.PortSymbol, unpacked: str) -> str:
+    """The type as written, if it names one of the module's parameters."""
+    var: Any = p.internalSymbol
+    written = " ".join(str(getattr(getattr(var, "declaredType", None), "typeSyntax", None) or "").split())
+    body: Any = p.parentScope
+    names = {x.name for x in cast(Iterable[ast.Symbol], body)
+             if isinstance(x, ast.ParameterSymbol | ast.TypeParameterSymbol)} if body is not None else set[str]()
+    if not names & set(re.findall(r"\w+", written)):
+        return ""
+    if written.startswith(("[", "signed", "unsigned")):
+        written = f"logic {written}"
+    return f"{written} {unpacked}" if unpacked else written
+
+
+def _doc(inst: ast.InstanceSymbol) -> tuple[str, ...]:
+    """The comment lines right above a module (a blank line ends them)."""
+    syn: Any = inst.definition.syntax
+    if syn is None:
+        return ()
+    out: list[str] = []
+    newlines = 0
+    for t in cast(Iterable[Any], syn.getFirstToken().trivia):
+        kind = t.kind
+        text = str(t.getRawText())
+        if kind == parsing.TriviaKind.EndOfLine:
+            newlines += 1
+            if newlines > 1:
+                out = []
+        elif kind == parsing.TriviaKind.LineComment:
+            out.append(text.strip().lstrip("/").rstrip())
+            newlines = 0
+        elif kind == parsing.TriviaKind.BlockComment:
+            out += [x.strip().strip("*/").rstrip() for x in text.strip().splitlines()]
+            newlines = 0
+    return tuple(x.removeprefix(" ") for x in out if x.strip())
 
 
 def _iface_port_is_array(p: ast.InterfacePortSymbol) -> bool:
@@ -379,7 +421,7 @@ class SvLibrary:
                     own = self.symbols.get(n)
                     symbol = (own.fit([p.name for p in m.inputs], [p.name for p in m.outputs]) if own is not None
                               else builtin_symbol(n, [p.name for p in m.ports]))
-                    mods[n] = replace(m, symbol=symbol)
+                    mods[n] = replace(m, symbol=symbol, doc=_doc(inst))
                 except SvError as e:
                     self._module_errors[n] = str(e)
             self._modules = mods
@@ -391,9 +433,14 @@ class SvLibrary:
         _ = self.modules
         return self._interfaces
 
-    def module_error(self, name: str) -> str | None:
+    @property
+    def module_errors(self) -> dict[str, str]:
+        """Modules that cannot be used, and why."""
         _ = self.modules
-        return self._module_errors.get(name)
+        return self._module_errors
+
+    def module_error(self, name: str) -> str | None:
+        return self.module_errors.get(name)
 
     # -- elaboration of a design's instances ---------------------------------
 
