@@ -20,26 +20,26 @@ from typing import cast
 
 from .check import DesignError, Resolved, resolve
 from .diff import Change, annotate, diff_designs
-from .drawio import read_stamp
+from .drawio import read_names, read_stamp
 from .export import auto_layout, export_drawio
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
 from .library import build_library, same_library
 from .schema import Design, Layout, design_to_data, layout_to_data
 from .svlib import Filelist, SvError, SvLibrary
-from .yamlio import YamlError, load, load_design, load_design_text, load_layout, write
+from .yamlio import YamlError, load, load_design, load_design_text, load_layout, rename_keys, write
 
 Log = Callable[[str], None]
 
 YAML_HEADER = """\
 # Connections (source of truth). Edit this file or the .drawio diagram, then
-# `make generate`. See docs/usage.md for the format.
+# `grtl generate`. See docs/usage.md for the format.
 """
 LAYOUT_HEADER = """\
 # Layout of the .drawio diagram (positions, wire bends, decorations).
 # Written by graphical-rtl; usually edited through draw.io.
-# rules: how export draws the diagram. Edit freely, then `make generate`
-# (`make relayout` to place everything again). See docs/usage.md.
+# rules: how export draws the diagram. Edit freely, then `grtl generate`
+# (`grtl export --relayout` to place everything again). See docs/usage.md.
 """
 
 
@@ -84,8 +84,10 @@ def _hashes(p: Paths) -> dict[str, str | None]:
 
 
 def _save_state(p: Paths) -> None:
-    state: dict[str, str | None] = dict(_hashes(p))
-    state["stamp"] = read_stamp(p.drawio.read_text()) if p.drawio.exists() else None
+    state: dict[str, object] = dict(_hashes(p))
+    text = p.drawio.read_text() if p.drawio.exists() else None
+    state["stamp"] = read_stamp(text) if text is not None else None
+    state["names"] = read_names(text) if text is not None else {}
     p.state.write_text(json.dumps(state, indent=2) + "\n")
 
 
@@ -98,6 +100,25 @@ def _load_state(p: Paths) -> dict[str, str | None]:
         return {}
     items = cast(dict[str, object], data).items()
     return {k: v for k, v in items if isinstance(v, str)}
+
+
+def _renames(p: Paths, imp: Imported) -> dict[str, dict[str, str]]:
+    """Ports and blocks that are the same shape as at the last sync under a new name."""
+    try:
+        data: object = json.loads(p.state.read_text())
+    except (OSError, ValueError):
+        return {}
+    names = cast(dict[str, object], data).get("names") if isinstance(data, dict) else None
+    if not isinstance(names, dict):
+        return {}
+    last = cast(dict[str, object], names)
+    out: dict[str, dict[str, str]] = {"ports": {}, "nodes": {}}
+    for ref, cells in imp.cells.items():
+        kind, _, name = ref.partition(":")
+        old_kind, _, old = str(last.get(cells[0], "")).partition(":") if cells else ("", "", "")
+        if kind in ("port", "node") and kind == old_kind and old != name:
+            out[f"{kind}s"][old] = name
+    return out
 
 
 def library_for(p: Paths, design: Design) -> SvLibrary:
@@ -157,11 +178,16 @@ def do_import(p: Paths, log: Log, imp: Imported | None = None) -> None:
     if imp.design.top != p.stem:
         raise SyncError(f"{p.drawio}: top is '{imp.design.top}' but the file is {p.drawio.name}")
     data = design_to_data(imp.design)
+    renames = _renames(p, imp)
     if p.yaml.exists():
-        data = _ordered_like(data, load(p.yaml))
-    write(p.yaml, data, YAML_HEADER)
-    write(p.layout, layout_to_data(imp.layout), LAYOUT_HEADER)
+        old = load(p.yaml)
+        rename_keys(old, renames)
+        data = _ordered_like(data, old)
+    write(p.yaml, data, YAML_HEADER, renames)
+    write(p.layout, layout_to_data(imp.layout), LAYOUT_HEADER, renames)
     log(f"import: {p.drawio.name} -> {p.yaml.name}, {p.layout.name}")
+    for w in imp.warnings:
+        log(f"warning: {w}")
 
 
 def same_as_yaml(p: Paths, imp: Imported) -> list[str]:
@@ -183,7 +209,7 @@ def same_as_yaml(p: Paths, imp: Imported) -> list[str]:
 def check_not_stale(p: Paths, state: dict[str, str | None], imp: Imported) -> None:
     """Refuse a diagram saved from a copy older than the last export.
 
-    Typical case: the YAML was changed (by hand or by AI), `make generate`
+    Typical case: the YAML was changed (by hand or by AI), `grtl generate`
     rewrote the .drawio, but draw.io still had the old diagram open and saved it
     over the new one. Importing it would silently undo the YAML change.
     """
@@ -299,21 +325,24 @@ def run_check(path: Path, out_dir: Path, log: Log) -> None:
     res, lib = resolve_yaml(p)
     log(f"check: {p.yaml.name}: valid ({len(res.design.nodes)} nodes, {len(res.sinks)} wires)")
     if not p.drawio.exists():
-        problems.append(f"{p.drawio.name} does not exist (run `make generate`)")
+        problems.append(f"{p.drawio.name} does not exist (run `grtl generate`)")
     else:
         try:
-            diffs = same_as_yaml(p, read_drawio(p))
+            imp = read_drawio(p)
+            for w in imp.warnings:
+                log(f"warning: {w}")
+            diffs = same_as_yaml(p, imp)
         except SyncError as e:
             diffs = [str(e)]
         if diffs:
-            problems.append(f"{p.drawio.name} and the YAML files are not in step (run `make generate`):\n"
+            problems.append(f"{p.drawio.name} and the YAML files are not in step (run `grtl generate`):\n"
                             + "\n".join(f"  {d}" for d in diffs))
         else:
             log(f"check: {p.drawio.name}: in step with the YAML")
     lib_file = p.base / f"{p.stem}.lib.xml"
     text = build_library(lib, res.design.filelist, res.design.logic_modules, res.design.top)
     if not lib_file.exists() or not same_library(lib_file.read_text(), text):
-        problems.append(f"{lib_file.name} is out of date (run `make generate`)")
+        problems.append(f"{lib_file.name} is out of date (run `grtl generate`)")
     try:
         generate(p, out_dir, log)
     except SyncError as e:
@@ -335,6 +364,29 @@ def write_library(p: Paths, log: Log) -> Path:
     return out
 
 
+def new_design(path: Path, filelist: Path | None, logic: list[str], log: Log) -> Paths:
+    """Start a design: <top>.yaml with nothing in it yet but the parts to draw with."""
+    p = Paths.for_design(path)
+    for f in (p.yaml, p.drawio):
+        if f.exists():
+            raise SyncError(f"{f} already exists")
+    if not p.base.is_dir():
+        raise SyncError(f"{p.base} is not a directory")
+    if filelist is None:
+        found = sorted(p.base.glob("*.f"))
+        if len(found) != 1:
+            raise SyncError("which file list has the lower modules? Use --filelist"
+                            + (f" (found {', '.join(f.name for f in found)})" if found
+                               else f" (there is no .f file in {p.base})"))
+        filelist = found[0]
+    rel = Path(os.path.relpath(filelist.resolve(), p.base.resolve())).as_posix()
+    design = Design.model_validate({"top": p.stem, "filelist": rel, "logic_modules": logic})
+    resolve(design, library_for(p, design))
+    write(p.yaml, {"top": p.stem, "filelist": rel, "logic_modules": logic}, YAML_HEADER)
+    log(f"new: {p.yaml} (parts from {rel})")
+    return p
+
+
 def run_generate(path: Path, out_dir: Path, log: Log) -> Path:
     p = Paths.for_design(path)
     sync(p, log)
@@ -350,6 +402,8 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
         old = load_design(base)
         since = base.name
     else:
+        if shutil.which("git") is None:
+            raise SyncError("git is not installed: compare with a file instead (--base old.yaml)")
         r = subprocess.run(["git", "-C", str(p.base), "show", f"{rev}:./{p.yaml.name}"],
                            capture_output=True, text=True)
         if r.returncode != 0:

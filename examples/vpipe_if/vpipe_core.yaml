@@ -1,5 +1,5 @@
 # vpipe_core: vpipe with axis_if interface ports. Edit this file or
-# vpipe_core.drawio, then `make generate DESIGN=examples/vpipe_if/vpipe_core.yaml`.
+# vpipe_core.drawio, then `grtl generate`.
 # An interface port is one pin and one wire; the generated SV declares one
 # interface instance per driving pin (parameters: same-named parameters of the
 # driving instance, else the interface defaults).

@@ -9,88 +9,88 @@
             <mxGeometry x="10" y="-50" width="320" height="56" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:clk" label="%name%" placeholders="1" grtl="port" name="clk" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#e07000;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;fontColor=#e07000;" vertex="1" parent="1">
+        <object id="port:clk" label="%name%" placeholders="1" grtl="port" name="clk" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#e07000;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;fontColor=#e07000;" vertex="1" parent="1">
             <mxGeometry x="10" y="42" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:rst_n" label="%name%" placeholders="1" grtl="port" name="rst_n" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#7e3fbf;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;fontColor=#7e3fbf;" vertex="1" parent="1">
+        <object id="port:rst_n" label="%name%" placeholders="1" grtl="port" name="rst_n" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#7e3fbf;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;fontColor=#7e3fbf;" vertex="1" parent="1">
             <mxGeometry x="10" y="62" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:cfg_tpg_en" label="%name%" placeholders="1" grtl="port" name="cfg_tpg_en" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:cfg_tpg_en" label="%name%" placeholders="1" grtl="port" name="cfg_tpg_en" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="182" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:cfg_use_tpg" label="%name%" placeholders="1" grtl="port" name="cfg_use_tpg" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:cfg_use_tpg" label="%name%" placeholders="1" grtl="port" name="cfg_use_tpg" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="162" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:cfg_pattern" label="%name%" placeholders="1" grtl="port" name="cfg_pattern" dir="input" type="" tooltip="logic [1:0]">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:cfg_pattern" label="%name%" placeholders="1" grtl="port" name="cfg_pattern" dir="input" type="" placeholder="name" tooltip="logic [1:0]">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="392" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:cfg_offset" label="%name%" placeholders="1" grtl="port" name="cfg_offset" dir="input" type="" tooltip="logic signed [8:0]">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:cfg_offset" label="%name%" placeholders="1" grtl="port" name="cfg_offset" dir="input" type="" placeholder="name" tooltip="logic signed [8:0]">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="252" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:s_axis_tdata" label="%name%" placeholders="1" grtl="port" name="s_axis_tdata" dir="input" type="" tooltip="logic [23:0]">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:s_axis_tdata" label="%name%" placeholders="1" grtl="port" name="s_axis_tdata" dir="input" type="" placeholder="name" tooltip="logic [23:0]">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="82" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:s_axis_tvalid" label="%name%" placeholders="1" grtl="port" name="s_axis_tvalid" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:s_axis_tvalid" label="%name%" placeholders="1" grtl="port" name="s_axis_tvalid" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="102" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:s_axis_tready" label="%name%" placeholders="1" grtl="port" name="s_axis_tready" dir="output" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:s_axis_tready" label="%name%" placeholders="1" grtl="port" name="s_axis_tready" dir="output" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="172" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:s_axis_tuser" label="%name%" placeholders="1" grtl="port" name="s_axis_tuser" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:s_axis_tuser" label="%name%" placeholders="1" grtl="port" name="s_axis_tuser" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="122" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:s_axis_tlast" label="%name%" placeholders="1" grtl="port" name="s_axis_tlast" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:s_axis_tlast" label="%name%" placeholders="1" grtl="port" name="s_axis_tlast" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="142" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:m_axis_tdata" label="%name%" placeholders="1" grtl="port" name="m_axis_tdata" dir="output" type="" tooltip="logic [23:0]">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:m_axis_tdata" label="%name%" placeholders="1" grtl="port" name="m_axis_tdata" dir="output" type="" placeholder="name" tooltip="logic [23:0]">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="192" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:m_axis_tvalid" label="%name%" placeholders="1" grtl="port" name="m_axis_tvalid" dir="output" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:m_axis_tvalid" label="%name%" placeholders="1" grtl="port" name="m_axis_tvalid" dir="output" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="212" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:m_axis_tready" label="%name%" placeholders="1" grtl="port" name="m_axis_tready" dir="input" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:m_axis_tready" label="%name%" placeholders="1" grtl="port" name="m_axis_tready" dir="input" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="10" y="292" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:m_axis_tuser" label="%name%" placeholders="1" grtl="port" name="m_axis_tuser" dir="output" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:m_axis_tuser" label="%name%" placeholders="1" grtl="port" name="m_axis_tuser" dir="output" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="232" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:m_axis_tlast" label="%name%" placeholders="1" grtl="port" name="m_axis_tlast" dir="output" type="" tooltip="logic">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:m_axis_tlast" label="%name%" placeholders="1" grtl="port" name="m_axis_tlast" dir="output" type="" placeholder="name" tooltip="logic">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="252" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="port:stats" label="%name%" placeholders="1" grtl="port" name="stats" dir="output" type="" tooltip="vid_pkg::stats_t">
-          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="port:stats" label="%name%" placeholders="1" grtl="port" name="stats" dir="output" type="" placeholder="name" tooltip="vid_pkg::stats_t">
+          <mxCell style="shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2860" y="272" width="120" height="16" as="geometry" />
           </mxCell>
         </object>
@@ -479,78 +479,78 @@
             <mxGeometry x="285" y="145" width="10" height="10" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:s_axis_tready" label="%name%" placeholders="1" grtl="label" name="s_axis_tready">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontColor=#8a2c28;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:s_axis_tready" label="%name%" placeholders="1" grtl="label" name="s_axis_tready" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontColor=#8a2c28;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1405" y="232" width="110" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_sel_reg.clk" label="%name%" placeholders="1" grtl="label" name="clk">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_sel_reg.clk" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="775" y="122" width="40" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_sel_reg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_sel_reg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="765" y="142" width="50" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_tpg.clk" label="%name%" placeholders="1" grtl="label" name="clk">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_tpg.clk" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="245" y="332" width="40" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_tpg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_tpg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="235" y="352" width="50" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_mux.s0_axis_tdata" label="%name%" placeholders="1" grtl="label" name="s_axis_tdata">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_mux.s0_axis_tdata" label="%name%" placeholders="1" grtl="label" name="s_axis_tdata" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1035" y="252" width="100" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_mux.s0_axis_tvalid" label="%name%" placeholders="1" grtl="label" name="s_axis_tvalid">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_mux.s0_axis_tvalid" label="%name%" placeholders="1" grtl="label" name="s_axis_tvalid" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1025" y="272" width="110" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_mux.s0_axis_tuser" label="%name%" placeholders="1" grtl="label" name="s_axis_tuser">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_mux.s0_axis_tuser" label="%name%" placeholders="1" grtl="label" name="s_axis_tuser" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1035" y="292" width="100" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_mux.s0_axis_tlast" label="%name%" placeholders="1" grtl="label" name="s_axis_tlast">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_mux.s0_axis_tlast" label="%name%" placeholders="1" grtl="label" name="s_axis_tlast" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1035" y="312" width="100" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_bright.clk" label="%name%" placeholders="1" grtl="label" name="clk">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_bright.clk" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1535" y="212" width="40" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_bright.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_bright.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1525" y="232" width="50" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_oreg.clk" label="%name%" placeholders="1" grtl="label" name="clk">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_oreg.clk" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1965" y="192" width="40" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_oreg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_oreg.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1955" y="212" width="50" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_stats.clk" label="%name%" placeholders="1" grtl="label" name="clk">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_stats.clk" label="%name%" placeholders="1" grtl="label" name="clk" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#e07000;fontColor=#e07000;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2395" y="172" width="40" height="16" as="geometry" />
           </mxCell>
         </object>
-        <object id="label:u_stats.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n">
-          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+        <object id="label:u_stats.rst_n" label="%name%" placeholders="1" grtl="label" name="rst_n" placeholder="name">
+          <mxCell style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e3fbf;fontColor=#7e3fbf;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2385" y="192" width="50" height="16" as="geometry" />
           </mxCell>
         </object>

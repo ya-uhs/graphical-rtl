@@ -35,12 +35,20 @@ grtl open examples/vpipe/vpipe_top.yaml
 ```
 
 図が draw.io で開き、保存するたびに YAML と `gen/vpipe_top.sv` に反映される（終わるときは Ctrl-C）。
-YAML を直接（または AI が）編集した場合も反映される。このときは図が作り直されるので、draw.io で開き直す。
+YAML を直接（または AI が）編集した場合も反映される。このとき draw.io に「ファイルが変更されました」と出るので、その帯をクリックする（開き直してもよい）。
 
-部品は draw.io の *File > Open Library* で `vpipe_top.lib.xml` を読み込んで使う。
+新しく描き始めるときは、下位の SV を並べたファイルリスト（`my.f`）を用意して
+
+```sh
+grtl new my_top --filelist my.f   # my_top.yaml と空の図、部品ライブラリを作って開く
+```
+
+部品は draw.io の *ファイル > ライブラリを開く*（Open Library）で `<top>.lib.xml` を読み込んで使う。
+draw.io の標準の図形（Electrical など）は回路として扱わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
 
 | コマンド | 内容 |
 |---|---|
+| `grtl new <top>` | 新しい設計を作って開く |
 | `grtl open <top>.yaml` | 図を開き、保存のたびに反映する |
 | `grtl generate <top>.yaml` | 1回だけ反映する（図と YAML のうち変わった側から同期 → SV 生成と検査） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |

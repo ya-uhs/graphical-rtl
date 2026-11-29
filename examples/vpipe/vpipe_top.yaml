@@ -1,5 +1,5 @@
 # vpipe_top: connections (source of truth). Edit this file or vpipe_top.drawio,
-# then `make generate`. Port types are taken from the pins they connect to.
+# then `grtl generate`. Port types are taken from the pins they connect to.
 top: vpipe_top
 filelist: vpipe.f
 logic_modules: [lg_*]

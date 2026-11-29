@@ -376,7 +376,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
                          color_of(lay.rules, pname), font=True)
         o = add_object(root, f"port:{pname}", "%name%",
                        {"grtl": "port", "name": pname, "dir": port.dir, "type": port.type or ""},
-                       style, "1", geo.ports[pname])
+                       style, "1", geo.ports[pname], edits="name")
         if t is not None:
             o.set("tooltip", t.full_type)
 
@@ -391,7 +391,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
     for sink, src in res.sinks.items():
         if isinstance(src.ref, Const):
             add_object(root, f"const:{sink}", "%value%", {"grtl": "const", "value": src.ref.text},
-                       STYLE["const"], "1", geo.consts[sink])
+                       STYLE["const"], "1", geo.consts[sink], edits="value")
 
     # -- net labels ------------------------------------------------------------
     for sink, box in geo.labels.items():
@@ -399,7 +399,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         style = merge_style(STYLE["label"], STYLE["label_out"]) if on_output else STYLE["label"]
         style = _colored(style, color_of(lay.rules, pname), font=True)
         add_object(root, f"label:{sink}", "%name%", {"grtl": "label", "name": pname},
-                   style, "1", box)
+                   style, "1", box, edits="name")
 
     # -- wires -----------------------------------------------------------------
     routes = route_wires(res, lay, geo)

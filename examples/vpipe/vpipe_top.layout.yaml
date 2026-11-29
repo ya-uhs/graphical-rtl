@@ -1,7 +1,7 @@
 # Layout of the .drawio diagram (positions, wire bends, decorations).
 # Written by graphical-rtl; usually edited through draw.io.
-# rules: how export draws the diagram. Edit freely, then `make generate`
-# (`make relayout` to place everything again). See docs/usage.md.
+# rules: how export draws the diagram. Edit freely, then `grtl generate`
+# (`grtl export --relayout` to place everything again). See docs/usage.md.
 rules:
   net_labels: [clk, rst_n, s_axis_*]
   port_order: pin

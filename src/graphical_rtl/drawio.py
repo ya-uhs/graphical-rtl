@@ -24,6 +24,7 @@ Cell ids written by the exporter are derived from names, so the file diffs well:
 from __future__ import annotations
 
 import base64
+import html
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -102,7 +103,8 @@ def title_size(params: int) -> tuple[int, int]:
 # Styles
 # ---------------------------------------------------------------------------
 
-_LOCK = "editable=0;resizable=0;rotatable=0;"
+_FIXED = "resizable=0;rotatable=0;"
+_LOCK = "editable=0;" + _FIXED
 STYLE = {
     "block": "rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
     "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + _LOCK,
@@ -116,14 +118,14 @@ STYLE = {
     "spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;" + _LOCK,
     "pin_unused": "fillColor=#cccccc;fontColor=#999999;",
     "port_in": "shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;"
-    "fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];" + _LOCK,
+    "fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;points=[[1,0.5,0]];" + _FIXED,
     "port_out": "shape=step;perimeter=stepPerimeter;fixedSize=1;size=8;whiteSpace=wrap;html=1;"
-    "fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];" + _LOCK,
+    "fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;points=[[0,0.5,0]];" + _FIXED,
     "label": "rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;"
-    "fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];" + _LOCK,
+    "fontColor=#2d6a1f;fontSize=10;points=[[1,0.5,0],[0,0.5,0]];" + _FIXED,
     "label_out": "strokeColor=#b85450;fontColor=#8a2c28;",
     "const": "rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;"
-    "fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];" + _LOCK,
+    "fontSize=10;fontFamily=Courier New;points=[[1,0.5,0]];" + _FIXED,
     "design": "text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=12;"
     "spacingLeft=4;strokeColor=#999999;dashed=1;" + _LOCK,
     "wire": "edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;"
@@ -197,8 +199,11 @@ def geometry(parent: ET.Element, box: Box | None = None, relative: bool = False,
 
 
 def add_object(root: ET.Element, cid: str, label: str, attrs: dict[str, str], style: str,
-               parent: str, box: Box) -> ET.Element:
+               parent: str, box: Box, edits: str | None = None) -> ET.Element:
+    """`edits`: the attribute that typing on the shape (double click) changes."""
     o = ET.SubElement(root, "object", {"id": cid, "label": label, "placeholders": "1", **attrs})
+    if edits is not None:
+        o.set("placeholder", edits)
     c = ET.SubElement(o, "mxCell", {"style": style, "vertex": "1", "parent": parent})
     geometry(c, box)
     return o
@@ -259,7 +264,7 @@ class Cell:
 
 
 _OBJ_TAGS = ("object", "UserObject")
-_KNOWN_OBJ_ATTRS = ("id", "label", "placeholders", "tooltip", "link")
+_KNOWN_OBJ_ATTRS = ("id", "label", "placeholders", "placeholder", "tooltip", "link")
 
 
 def read_pages(text: str) -> list[ET.Element]:
@@ -322,6 +327,23 @@ def read_cells(model: ET.Element) -> list[Cell]:
             box=box, points=points,
         ))
     return cells
+
+
+def plain(text: str) -> str:
+    """Text typed on a shape, without the HTML that draw.io may have put in it."""
+    return html.unescape(re.sub(r"<[^>]*>", "", text)).replace("\xa0", " ").strip()
+
+
+def read_names(text: str) -> dict[str, str]:
+    """Cell id -> "port:<name>" / "node:<instance>" for the ports and blocks of a diagram."""
+    out: dict[str, str] = {}
+    pages = read_pages(text)
+    for c in read_cells(page_model(pages[0])) if pages else []:
+        if c.grtl == "port":
+            out[c.id] = f"port:{plain(c.attrs.get('name', ''))}"
+        elif "instance" in c.attrs:
+            out[c.id] = f"node:{c.attrs['instance'].strip()}"
+    return out
 
 
 def split_list(text: str) -> list[str]:

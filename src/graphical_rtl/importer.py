@@ -2,7 +2,8 @@
 
 Nothing ambiguous is guessed. These are errors, reported with the draw.io cell
 ids involved: floating wires, wires to shapes without attributes, shapes with
-missing attributes, unconnected pins, width mismatches, pins driven twice.
+missing attributes, unconnected pins, width mismatches, pins driven twice. Lines
+attached only to shapes without attributes are decorations, with a warning.
 Shapes that are not part of the circuit (text, frames ...) are kept verbatim as
 decorations in the layout file.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .check import DesignError, resolve
-from .drawio import INVERT_MARK, ROUTE_TAG, STAMP_ATTR, Cell, page_model, raw, read_cells, read_pages, split_list
+from .drawio import INVERT_MARK, ROUTE_TAG, STAMP_ATTR, Cell, page_model, plain, raw, read_cells, read_pages, split_list
 from .schema import (
     NODE_KINDS,
     RULE_FIELDS,
@@ -56,6 +57,8 @@ class Imported:
     cells: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
     # Export stamp on the title box: the YAML version the diagram was made from.
     stamp: str | None = None
+    # Things that are legal but look like a mistake.
+    warnings: list[str] = field(default_factory=list[str])
 
 
 @dataclass(frozen=True)
@@ -86,12 +89,25 @@ class _End:
 SEMANTIC = ("design", "pin", "port", "const", "label") + NODE_KINDS
 
 
+def _describe(c: Cell | None) -> str:
+    """What to call a shape that is not a part: its text, or what it is drawn as."""
+    if c is None:
+        return ""
+    if plain(c.label):
+        return f"'{plain(c.label)}'"
+    return c.style.get("operation") or c.style.get("shape", "").rpartition(".")[2]
+
+
 def load_library(base_dir: Path, filelist: str) -> SvLibrary:
     return SvLibrary.from_filelist(base_dir / filelist)
 
 
 def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Imported:
     errors: list[str] = []
+    warnings: list[str] = []
+    # Shapes already reported (or wired to one that is): "not connected" would only
+    # be a consequence.
+    blamed: set[str] = set()
 
     def bad(msg: str, *cells: str) -> None:
         ids = ", ".join(c for c in cells if c)
@@ -174,6 +190,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         if inst in node_cell:
             bad(f"instance name '{inst}' is used by two shapes (rename one: Edit Data, Ctrl/Cmd+M)",
                 node_cell[inst], c.id)
+            blamed.add(c.id)
             continue
         if c.box is None:
             bad(f"{inst}: shape has no geometry", c.id)
@@ -194,7 +211,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         inst = inst_of_cell.get(c.parent or "")
         if inst is None:
-            bad("pin is not inside a block", c.id)
+            if c.parent in blamed:
+                ends[c.id] = _End("other", cell=c.id)
+            else:
+                bad("pin is not inside a block", c.id)
             continue
         port = c.attrs.get("port", "").strip()
         if not port:
@@ -227,16 +247,19 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     for c in cells:
         if c.grtl != "port":
             continue
-        name = c.attrs.get("name", "").strip()
+        name = plain(c.attrs.get("name", ""))
         direction = c.attrs.get("dir", "").strip()
         if not name:
             bad("port shape without 'name' attribute", c.id)
+            ends[c.id] = _End("other", cell=c.id)
             continue
         if direction not in ("input", "output"):
             bad(f"port '{name}': dir must be input or output (got '{direction}')", c.id)
+            ends[c.id] = _End("other", cell=c.id)
             continue
         if name in port_cell:
-            bad(f"port '{name}' appears twice", port_cell[name], c.id)
+            bad(f"port '{name}' appears twice (double click one to rename it)", port_cell[name], c.id)
+            ends[c.id] = _End("other", cell=c.id)
             continue
         port_cell[name] = c.id
         port_raw[name] = (direction, c.attrs.get("type", "").strip() or None)
@@ -246,7 +269,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     for c in cells:
         if c.grtl != "const":
             continue
-        value = c.attrs.get("value", "").strip()
+        value = plain(c.attrs.get("value", ""))
         if parse_const(value) is None:
             bad(f"constant '{value}': expected a sized literal (8'hFF), '0, '1 or pkg::NAME", c.id)
             ends[c.id] = _End("other", cell=c.id)
@@ -259,7 +282,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     for c in cells:
         if c.grtl != "label":
             continue
-        name = c.attrs.get("name", "").strip()
+        name = plain(c.attrs.get("name", ""))
         if not name:
             bad("net label without 'name' attribute", c.id)
             ends[c.id] = _End("other", cell=c.id)
@@ -280,9 +303,17 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         s = ends.get(e.source or "") or _End("float" if not e.source else "deco", cell=e.source or "")
         t = ends.get(e.target or "") or _End("float" if not e.target else "deco", cell=e.target or "")
         if s.kind in ("float", "deco") and t.kind in ("float", "deco"):
-            continue  # a decoration edge
+            # A decoration. Say so: it may have been meant as a wire.
+            shapes = [x.cell for x in (s, t) if x.kind == "deco"]
+            named = [d for d in (_describe(by_id.get(i)) for i in shapes) if d]
+            where = ("attached to shapes that are not parts from the shape library"
+                     + (f" ({', '.join(named)})" if named else "") if shapes else "not attached to anything")
+            warnings.append(f"a line is {where}: it is only a drawing, not in the SV  "
+                            f"[cell: {', '.join([e.id, *shapes])}]")
+            continue
         wire_ids.add(e.id)
         if "other" in (s.kind, t.kind):
+            blamed.update((s.cell, t.cell))
             continue
         problems = False
         for end in (s, t):
@@ -299,6 +330,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                 bad(f"{end.name}: inout ports are not supported", e.id)
                 problems = True
         if problems:
+            blamed.update((s.cell, t.cell))
             continue
         if s.is_driver and t.is_sink:
             driver, sink, sink_at_target = s, t, True
@@ -307,6 +339,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         else:
             what = "two drivers (outputs)" if s.is_driver else "two inputs"
             bad(f"wire connects {what}: {s.name} - {t.name}", e.id)
+            blamed.update((s.cell, t.cell))
             continue
         end_arrow = e.style.get("endArrow", "classic")
         start_arrow = e.style.get("startArrow", "none")
@@ -436,6 +469,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             return ref_cells.get(f"node:{ref[4:].partition('.')[0]}", [])
         return []
 
+    consequences: list[tuple[str, list[str]]] = []
     try:
         resolve(design, lib)
     except DesignError as de:
@@ -443,12 +477,18 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             ids: list[str] = []
             for r in issue.refs:
                 ids += [i for i in cells_for(r) if i not in ids]
+            if blamed.intersection(ids) and ("is not connected" in issue.msg or "is not driven" in issue.msg):
+                consequences.append((issue.msg, ids))
+                continue
             bad(issue.msg, *ids)
 
+    if not errors:  # never let a problem through because its cause was not reported
+        for msg, ids in consequences:
+            bad(msg, *ids)
     if errors:
         seen: set[str] = set()
         raise ImportFailed([m for m in errors if not (m in seen or seen.add(m))])
-    return Imported(design, layout, ref_cells, dc.attrs.get(STAMP_ATTR) or None)
+    return Imported(design, layout, ref_cells, dc.attrs.get(STAMP_ATTR) or None, warnings)
 
 
 def _read_rules(dc: Cell, bad: Callable[..., None]) -> LayoutRules:

@@ -41,7 +41,11 @@ def load(path: Path) -> Any:
 
 
 def load_design(path: Path) -> Design:
-    return load_design_text(path.read_text(), str(path))
+    try:
+        text = path.read_text()
+    except OSError as e:
+        raise YamlError(f"cannot read {path}: {e.strerror}") from e
+    return load_design_text(text, str(path))
 
 
 def load_design_text(text: str, name: str) -> Design:
@@ -177,9 +181,33 @@ def _merge_node(old: Any, new: Mapping[str, Any]) -> Any:
     return m
 
 
-def dump_text(data: Mapping[str, Any], old_text: str | None = None, header: str = "") -> str:
+Renames = Mapping[str, Mapping[str, str]]  # section ("ports", "nodes") -> old key -> new key
+
+
+def rename_keys(doc: Any, renames: Renames) -> None:
+    """Rename keys where they stand, with their comments."""
+    for section, names in renames.items():
+        m = doc.get(section) if isinstance(doc, CommentedMap) else None
+        if not isinstance(m, CommentedMap):
+            continue
+        todo = {a: b for a, b in names.items() if a in m}
+        if any(b in m and b not in todo for b in todo.values()):
+            continue  # the new name is taken by something else: not a rename
+        items = [(todo.get(k, k), v) for k, v in m.items()]
+        comments = {todo.get(k, k): c for k, c in m.ca.items.items()}
+        for k in list(m):
+            del m[k]
+        for k, v in items:
+            m[k] = v
+        m.ca.items.clear()
+        m.ca.items.update(comments)
+
+
+def dump_text(data: Mapping[str, Any], old_text: str | None = None, header: str = "",
+              renames: Renames | None = None) -> str:
     y = _yaml()
     old = y.load(old_text) if old_text else None
+    rename_keys(old, renames or {})
     doc = _apply_flow(old, data)
     buf = io.StringIO()
     if header and not old_text:
@@ -188,10 +216,10 @@ def dump_text(data: Mapping[str, Any], old_text: str | None = None, header: str 
     return buf.getvalue()
 
 
-def write(path: Path, data: Mapping[str, Any], header: str = "") -> bool:
+def write(path: Path, data: Mapping[str, Any], header: str = "", renames: Renames | None = None) -> bool:
     """Write YAML, preserving comments of an existing file. Returns True if changed."""
     old_text = path.read_text() if path.exists() else None
-    text = dump_text(data, old_text, header)
+    text = dump_text(data, old_text, header, renames)
     if text == old_text:
         return False
     path.write_text(text)

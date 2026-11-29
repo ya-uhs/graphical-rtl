@@ -55,18 +55,19 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
         w, h = port_size("port_name")
         add_object(root, f"port:{direction}", "%name%",
                    {"grtl": "port", "name": f"new_{direction}", "dir": direction, "type": ""},
-                   STYLE["port_in" if direction == "input" else "port_out"], "1", Box(0, 0, w, h))
+                   STYLE["port_in" if direction == "input" else "port_out"], "1", Box(0, 0, w, h),
+                   edits="name")
         entries.append(_entry(model, f"{direction} port", w, h))
     model, root = new_model()
     w, h = label_size("port_name")
     add_object(root, "label:new", "%name%", {"grtl": "label", "name": "clk"},
-               STYLE["label"], "1", Box(0, 0, w, h))
+               STYLE["label"], "1", Box(0, 0, w, h), edits="name")
     entries.append(_entry(model, "net label (name of a top-level port)", w, h))
 
     model, root = new_model()
     w, h = const_size("1'b0")
     add_object(root, "const:new", "%value%", {"grtl": "const", "value": "1'b0"},
-               STYLE["const"], "1", Box(0, 0, w, h))
+               STYLE["const"], "1", Box(0, 0, w, h), edits="value")
     entries.append(_entry(model, "constant", w, h))
 
     # inverted wire (oval at the sink end)
