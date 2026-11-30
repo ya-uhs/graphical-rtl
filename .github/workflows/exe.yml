@@ -1,0 +1,43 @@
+# Windows executable: a single grtl.exe built with PyInstaller (packaging/grtl.spec).
+#   Run it from the Actions tab ("Run workflow"), or push a tag v*.
+#   The exe is uploaded as the artifact "grtl-windows".
+# draw.io and git are not bundled; install them separately, as with `uv run grtl`.
+name: exe
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: [build-exe]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - name: Build grtl.exe
+        working-directory: packaging
+        run: uv run --with pyinstaller pyinstaller grtl.spec --noconfirm --distpath ../dist --workpath ../build/pyi
+      - name: Smoke test (same output as uv run grtl, outside the repository)
+        run: |
+          set -euo pipefail
+          exe="$PWD/dist/grtl.exe"
+          "$exe" --help
+          # examples refer to each other (../vpipe/rtl), so copy the folder as a whole
+          cp -r examples "$RUNNER_TEMP/ex_exe"; cp -r examples "$RUNNER_TEMP/ex_py"
+          for y in examples/*/*.yaml; do
+            case "$y" in *.layout.yaml) continue ;; esac
+            d=$(basename "$(dirname "$y")"); n=$(basename "$y")
+            (cd "$RUNNER_TEMP/ex_exe/$d" && "$exe" generate "$n" -o gen)
+            (cd "$RUNNER_TEMP/ex_py/$d" && uv run --project "$GITHUB_WORKSPACE" grtl generate "$n" -o gen)
+            diff -r "$RUNNER_TEMP/ex_exe/$d/gen" "$RUNNER_TEMP/ex_py/$d/gen"
+            echo "same output: $y"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grtl-windows
+          path: dist/grtl.exe
