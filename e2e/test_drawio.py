@@ -196,7 +196,7 @@ def test_edit(drawio: Open, old: Path) -> None:
     assert gen(old) == 0  # settled: the diagram that grtl wrote reads back the same
 
 
-def test_wires_stay_when_the_yaml_changes(drawio: Open, old: Path) -> None:
+def test_wires_stay_when_the_yaml_changes(drawio: Open, old: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with drawio(old.with_suffix(".drawio")) as app:
         app.fit()
         around = app.path("u_flt.clk", "u_flt")  # round u_src
@@ -214,6 +214,7 @@ def test_wires_stay_when_the_yaml_changes(drawio: Open, old: Path) -> None:
         bent = app.path("u_flt.d", "u_flt")
         app.save()
         assert main(["generate", "--tidy", str(old), "-o", str(old.parent / "gen")]) == 0
+        assert "reopen it" in capsys.readouterr().out  # draw.io did not see that
     with drawio(old.with_suffix(".drawio")) as app:
         app.fit()
         assert app.path("u_flt.clk", "u_flt") != around

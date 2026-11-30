@@ -620,12 +620,15 @@ def add_symbols(p: Paths, modules: list[str], log: Log) -> Path:
 def run_generate(path: Path, out_dir: Path, log: Log, tidy: bool = False) -> Path:
     """tidy: also draw the diagram again (wires routed anew, everything where it is)."""
     p = Paths.for_design(path)
+    saved = p.drawio.stat().st_mtime if p.drawio.exists() else 0.0
     sync(p, log)
     if tidy:
         do_export(p, log, redraw=True)
         _save_state(p)
     write_library(p, log)
     _write_bits(p, log)
+    if 0 < p.drawio.stat().st_mtime - saved < 6:  # draw.io looks every 5 s, and takes the first change for its own
+        log(f"note: {p.drawio.name} was rewritten right after it was saved: if draw.io does not say so, reopen it")
     return generate(p, out_dir, log)
 
 
