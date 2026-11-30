@@ -172,4 +172,7 @@ make typecheck              # pyright (strict)
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](LICENSE)。ただし、設計に入る RTL には著作権表示は要らない：
+
+- 同梱の部品（`src/graphical_rtl/parts/*.sv`、`gen/grtl_parts/` に出るもの）は [MIT-0](src/graphical_rtl/parts/LICENSE)
+- `grtl` が生成したもの（`gen/<top>.sv`、stub の雛形、図）には、このツールのライセンスは及ばない
