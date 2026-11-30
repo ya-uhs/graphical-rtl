@@ -11,10 +11,12 @@ import fnmatch
 import hashlib
 import json
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
 from .check import Resolved, driver_key
+from .concat import add_concat, bits_of, symbol
 from .gates import Symbol
 from .junctions import add_dots
 from .stubs import pin_text
@@ -32,6 +34,7 @@ from .drawio import (
     add_object,
     HEADER,
     const_size,
+    fmt,
     label_size,
     geometry,
     merge_style,
@@ -46,6 +49,7 @@ from .schema import (
     RULE_FIELDS,
     SV_FIELDS,
     XY,
+    ConcatNode,
     Const,
     Design,
     Layout,
@@ -78,19 +82,24 @@ def _snap(v: float) -> int:
     return int(round(v / 10.0) * 10)
 
 
-def _node_label_params(res: Resolved, name: str) -> str:
+def symbol_of(res: Resolved, name: str) -> Symbol | None:
     node = res.design.nodes[name]
+    return symbol(bits_of(res, name)) if isinstance(node, ConcatNode) else res.modules[node.module].symbol
+
+
+def _node_label_params(res: Resolved, name: str) -> str:
+    node = res.design.instances[name]
     return ", ".join(f"{k}={v}" for k, v in node.params.items())
 
 
 def node_dims(res: Resolved, name: str) -> tuple[int, int]:
-    node = res.design.nodes[name]
+    sym = symbol_of(res, name)
+    if sym is not None:
+        return sym.w, sym.h
+    node = res.design.instances[name]
     pins = res.pins[name]
     ins = [p.name for p in pins.values() if p.direction == "input"]
     outs = [p.name for p in pins.values() if p.direction == "output"]
-    symbol = res.modules[node.module].symbol
-    if symbol is not None:
-        return symbol.w, symbol.h
     params = _node_label_params(res, name)
     if isinstance(node, StubNode):
         ins, outs = ([pin_text(p, node.ports.get(p, "input")) for p in x] for x in (ins, outs))
@@ -175,7 +184,7 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     # -- nodes -----------------------------------------------------------------
     rel_y: dict[str, float] = {}  # pin centre relative to its node's top
     for n in d.nodes:
-        rows = pin_rows(res.modules[d.nodes[n].module].symbol, list(res.pins[n].values()))
+        rows = pin_rows(symbol_of(res, n), list(res.pins[n].values()))
         for pn, y in rows.items():
             rel_y[f"{n}.{pn}"] = y + PIN / 2
 
@@ -325,7 +334,7 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
 
     # -- net labels: next to the pin (left of a sink, right of a driver) ----------
     for sink, (pname, on_output) in labelled.items():
-        w, h = label_size(pname)
+        w, h = label_size(pname + res.sinks[sink].select)
         if sink not in lay.labels:
             if on_output:
                 r = res.sinks[sink].ref
@@ -392,6 +401,9 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
 
     # -- nodes -----------------------------------------------------------------
     for iname, node in d.nodes.items():
+        if isinstance(node, ConcatNode):
+            add_concat(root, iname, geo.nodes[iname], bits_of(res, iname))
+            continue
         m = res.modules[node.module]
         add_node(root, node.kind, iname, node.module,
                  {k: str(v) for k, v in node.params.items()}, [p.name for p in m.params],
@@ -409,7 +421,7 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
         pname, on_output = labelled[sink]
         style = merge_style(STYLE["label"], STYLE["label_out"]) if on_output else STYLE["label"]
         style = _colored(style, color_of(lay.rules, pname), font=True)
-        add_object(root, f"label:{sink}", "%name%", {"grtl": "label", "name": pname},
+        add_object(root, f"label:{sink}", "%name%", {"grtl": "label", "name": pname + res.sinks[sink].select},
                    style, "1", box, edits="name")
 
     # -- wires -----------------------------------------------------------------
@@ -454,6 +466,8 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
                                            "parent": "1", "source": source, "target": target})
         geometry(c, relative=True, points=points)
         ends, net = wire_ends(res, geo, sink), driver_key(src)
+        if src.select and ends is not None and sink not in geo.labels:
+            add_select(root, f"wire:{sink}", src.select, [ends[0], *points, ends[1]])
         if net is not None and ends is not None and sink not in geo.labels:
             path = [ends[0], *((float(x), float(y)) for x, y in points), ends[1]]
             nets.setdefault(net, []).append((f"wire:{sink}", path))
@@ -467,10 +481,25 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
     return to_text(mxfile), lay
 
 
-def pin_rows(symbol: Symbol | None, pins: list[PortInfo]) -> dict[str, float]:
+def select_room(text: str) -> float:
+    """How much of a wire a text takes, with the arrow head."""
+    return 18 + len(text) * 6.5 if text else 0
+
+
+def add_select(root: ET.Element, wire: str, text: str, path: Sequence[Point]) -> None:
+    """The part of the signal that a wire carries, written on it close to the input."""
+    length = sum(abs(x2 - x1) + abs(y2 - y1) for (x1, y1), (x2, y2) in zip(path, path[1:]))
+    back = min(length / 2, select_room(text) / 2 + 4)
+    c = ET.SubElement(root, "mxCell", {"id": wire.replace("wire:", "select:", 1), "value": text, "vertex": "1",
+                                       "style": STYLE["select"], "connectable": "0", "parent": wire})
+    ET.SubElement(c, "mxGeometry", {"x": fmt(1 - 2 * back / length if length else 0), "relative": "1",
+                                    "as": "geometry"})
+
+
+def pin_rows(sym: Symbol | None, pins: list[PortInfo]) -> dict[str, float]:
     """Top edge of each pin, relative to its block."""
-    if symbol is not None:
-        return {p: float(y) for p, y in symbol.rows}
+    if sym is not None:
+        return {p: float(y) for p, y in sym.rows}
     out: dict[str, float] = {}
     for k in ("input", "output"):
         out.update({p.name: pin_offset(i) for i, p in enumerate(x for x in pins if x.direction == k)})
@@ -565,7 +594,7 @@ def route_wires(res: Resolved, lay: Layout, geo: Geometry) -> dict[str, list[Poi
         if sink in lay.wires:
             fixed.append((net, [ends[0], *lay.wires[sink].points, ends[1]]))
         else:
-            wires.append(Wire(sink, net, ends[0], ends[1]))
+            wires.append(Wire(sink, net, ends[0], ends[1], select_room(src.select)))
     # Keep wires between the port columns: going round behind a column of ports
     # reads worse than crossing a wire.
     ports = list(geo.ports.values())
@@ -590,7 +619,7 @@ def label_sinks(res: Resolved, lay: Layout) -> dict[str, tuple[str, bool]]:
         if isinstance(r, PortRef):
             if wanted(sink, r.port):
                 out[sink] = (r.port, False)
-        elif isinstance(r, PinRef) and "." not in sink and wanted(sink, sink):
+        elif isinstance(r, PinRef) and "." not in sink and not src.select and wanted(sink, sink):
             out[sink] = (sink, True)
     return out
 

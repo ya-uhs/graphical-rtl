@@ -155,6 +155,10 @@ def _turn_wires(cells: list[Cell], tray: set[str]) -> list[str]:
         arr = mx.find("mxGeometry/Array[@as='points']")
         if arr is not None:
             arr[:] = list(reversed(list(arr)))
+        for c in cells:  # a text on it stays where it is
+            g = c.elem.find("mxGeometry") if c.parent == e.id else None
+            if g is not None and g.get("x"):
+                g.set("x", fmt(-float(g.get("x", "0"))))
         turned += 1
     return [f"turned {turned} wire{'s' if turned > 1 else ''} round"] if turned else []
 

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import cast
 
 from .drawio import compress
-from .library import Part, generic_parts, inverted_wire, module_parts, stub_parts
+from .library import Part, concat_parts, generic_parts, inverted_wire, module_parts, stub_parts
 from .svlib import Filelist, SvLibrary
 from .sync import Log, SyncError
 
@@ -40,7 +40,8 @@ Json = dict[str, object]
 
 def panel_parts() -> list[Part]:
     """The parts that are the same for every design."""
-    return [*generic_parts(), inverted_wire(), *module_parts(SvLibrary(Filelist()), []), *stub_parts()]
+    return [*generic_parts(), inverted_wire(), *module_parts(SvLibrary(Filelist()), []), *concat_parts(),
+            *stub_parts()]
 
 
 def library_entry() -> Json:

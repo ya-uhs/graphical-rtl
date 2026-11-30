@@ -20,15 +20,18 @@ from typing import cast
 from pydantic import ValidationError
 
 from .check import DesignError, resolve
+from .concat import inputs_of
 from .drawio import INVERT_MARK, ROUTE_TAG, STAMP_ATTR, Cell, page_model, plain, raw, read_cells, read_pages, split_list
 from .schema import (
+    CONCAT_OUT,
     NODE_KINDS,
     RULE_FIELDS,
     SV_FIELDS,
     XY,
+    AnyNode,
     BlockNode,
+    ConcatNode,
     Design,
-    InstanceNode,
     Layout,
     LayoutRules,
     LogicNode,
@@ -39,7 +42,9 @@ from .schema import (
     canon_param_value,
     num,
     parse_const,
+    parse_select,
     sink_of,
+    split_select,
 )
 from .route import route_tag
 from .standard import standard_hint
@@ -73,6 +78,7 @@ class _End:
     name: str = ""  # sink/driver text ("u_x.a", "clk", const value)
     direction: str = ""  # pin/port: input | output | inout
     cell: str = ""
+    select: str = ""  # label: the part of the port
 
     @property
     def is_driver(self) -> bool:
@@ -315,7 +321,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         module = c.attrs.get("module", "").strip()
         if c.grtl == "stub":
             module = plain(module)
-        if not inst or not module:
+        if not inst or not (module or c.grtl == "concat"):
             bad(f"{c.grtl} shape without 'instance' or 'module' attribute", c.id)
             continue
         if inst in node_cell:
@@ -335,6 +341,20 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         }
         node_raw[inst] = (c.grtl, module, params, split_list(c.attrs.get("unused", "")))
 
+    concat_pins: dict[str, str] = {}  # pin cell -> in1, in2, ... (from the top)
+    concat_size: dict[str, int] = {}
+    for c in cells:
+        if c.grtl != "concat" or c.id not in inst_of_cell:
+            continue
+        pins = inputs_of(cells, c.id)
+        concat_size[inst_of_cell[c.id]] = len(pins)
+        for i, p in enumerate(pins):
+            concat_pins[p.id] = f"in{i + 1}"
+            before = pins[i - 1].box if i else None
+            if p.box is not None and before is not None and p.box.y == before.y:
+                bad(f"{inst_of_cell[c.id]}: two inputs at the same height: which one is the higher?",
+                    pins[i - 1].id, p.id)
+
     pin_cell: dict[str, str] = {}  # "inst.port" -> cell id
     ends: dict[str, _End] = {}  # cell id -> what a wire attached to it means
     for c in cells:
@@ -348,7 +368,15 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             if c.parent in blamed:
                 ends[c.id] = _End("other", cell=c.id)
             else:
-                bad("pin is not inside a block (drop it on the stub it belongs to)", c.id)
+                bad("pin is not inside a block (drop it on the stub or concat it belongs to)", c.id)
+            continue
+        if inst in concat_size:
+            key = f"{inst}.{concat_pins.get(c.id, CONCAT_OUT)}"
+            if key in pin_cell:
+                bad(f"{inst}: a concat has one output", pin_cell[key], c.id)
+                continue
+            pin_cell[key] = c.id
+            ends[c.id] = _End("pin", key, "input" if c.id in concat_pins else "output", c.id)
             continue
         port = stubs.pins.get(c.id) or c.attrs.get("port", "").strip()
         if not port:
@@ -427,13 +455,41 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             bad("net label without 'name' attribute", c.id)
             ends[c.id] = _End("other", cell=c.id)
             continue
+        try:
+            name, select = split_select(name)
+        except ValueError as e:
+            bad(f"net label '{name}': {e}", c.id)
+            ends[c.id] = _End("other", cell=c.id)
+            continue
         const_cells.append(c)
         # A label naming an output port stands for that port as a sink.
         direction = "output" if port_raw.get(name, ("", None))[0] == "output" else ""
-        ends[c.id] = _End("label", name, direction, c.id)
+        if direction and select:
+            bad(f"net label '{name}{select}': only a whole output port can be driven", c.id)
+        ends[c.id] = _End("label", name, direction, c.id, select)
 
     for cid in tray_shapes:
         ends[cid] = _End("tray", cell=cid)
+
+    # -- texts on wires ------------------------------------------------------------
+    texts: dict[str, list[Cell]] = {}
+    for c in cells:
+        p = by_id.get(c.parent or "")
+        if c.vertex and c.grtl is None and p is not None and p.edge:
+            texts.setdefault(p.id, []).append(c)
+
+    def select_of(e: Cell) -> str:
+        """The part of the signal that is written on a wire."""
+        said = [(x.id, t) for x in [e, *texts.get(e.id, [])] if (t := plain(x.label))]
+        if len(said) > 1:
+            bad(f"more than one text on a wire: {', '.join(t for _, t in said)}", *(i for i, _ in said))
+        if not said:
+            return ""
+        try:
+            return parse_select(said[0][1])
+        except ValueError as err:
+            bad(f"text on a wire: {err}. Move notes off the wire", e.id)
+            return ""
 
     # -- wires -------------------------------------------------------------------
     # sink -> [(edge, driver, invert, sink end)]
@@ -527,8 +583,17 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         if len(ws) > 1:
             bad(f"{sink} is driven by {len(ws)} wires", *(w[0].id for w in ws))
             continue
-        _e, driver, invert, _sink = ws[0]
-        sources[sink] = ("~" if invert else "") + driver.name
+        e, driver, invert, _sink = ws[0]
+        select = select_of(e)
+        if select and driver.kind == "const":
+            bad("constants have no parts: change the value instead", e.id)
+        elif select and driver.select:
+            bad(f"{driver.name}{driver.select} and {select} on its wire: write it in one place", e.id, driver.cell)
+        sources[sink] = ("~" if invert else "") + driver.name + (select or driver.select)
+    at_sinks = {w[0].id for ws in wires.values() for w in ws}
+    for e in cells:  # (wires with a problem have been reported)
+        if e.id in joined.used and e.edge and e.id not in at_sinks and select_of(e):
+            bad("write the part of a signal on the wire at the input, not before the junction", e.id)
     for c in const_cells:
         n = len(const_uses[c.id])
         if n != 1:
@@ -539,6 +604,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
 
     # -- decorations ---------------------------------------------------------------
     semantic_ids = set(ends) | wire_ids | {dc.id}
+    semantic_ids |= {t.id for e in wire_ids for t in texts.get(e, [])}
     decorations: list[str] = []
     for c in cells:
         if c.id in semantic_ids or c.id in root_ids or c.id == first_layer:
@@ -567,9 +633,13 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         ports[name] = TopPort.model_validate(
             {"dir": direction, "type": ptype, "from": sources.get(name) if direction == "output" else None}
         )
-    nodes: dict[str, InstanceNode] = {}
+    nodes: dict[str, AnyNode] = {}
     for inst in sorted(node_cell, key=lambda n: (pos(node_cell[n])[0], pos(node_cell[n])[1])):
         kind, module, params, unused = node_raw[inst]
+        if kind == "concat":
+            nodes[inst] = ConcatNode(kind="concat", inputs=[
+                sources.get(f"{inst}.in{i + 1}", "") for i in range(concat_size[inst])])
+            continue
         m = mods.get(module)
         order = [p.name for p in m.ports] if m else []
         connect = {p: sources[sink_of(inst, p)] for p in order if sink_of(inst, p) in sources}
@@ -582,7 +652,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             nodes[inst] = LogicNode.model_validate(data) if kind == "logic" else BlockNode.model_validate(data)
     for sink in sources:
         inst, _, port = sink.rpartition(".")
-        if inst and inst in node_raw and mods.get(node_raw[inst][1]) is None:
+        if inst and inst in node_raw and inst not in concat_size and mods.get(node_raw[inst][1]) is None:
             nodes[inst].connect[port] = sources[sink]
 
     design = Design(

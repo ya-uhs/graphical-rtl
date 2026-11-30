@@ -126,7 +126,8 @@ def test_drawio_app_resave(workdir: Path, tmp_path: Path) -> None:
     p = Paths.for_design(workdir / "vpipe_top.yaml")
     run_generate(p.yaml, tmp_path / "gen", lambda _m: None)
     out = tmp_path / "resaved.drawio"
-    subprocess.run(["drawio", "-x", "-f", "xml", "--uncompressed", "-o", str(out), str(p.drawio)],
+    subprocess.run(["drawio", f"--user-data-dir={tmp_path / 'profile'}",  # (not the user's own)
+                    "-x", "-f", "xml", "--uncompressed", "-o", str(out), str(p.drawio)],
                    check=True, capture_output=True, timeout=120)
     assert same_as_yaml(p, import_drawio(out.read_text(), workdir)) == []
 

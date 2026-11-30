@@ -68,9 +68,10 @@ grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 
 | 部品 | 置き方 |
 |---|---|
-| ポート、定数、ネットラベル、反転線、分岐点、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF、stub（まだ書いていないモジュール） | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
+| ポート、定数、ネットラベル、反転線、分岐点、ゲート（AND / OR / NOT / NAND / NOR / XOR / XNOR）、MUX、FF、concat（結合）、stub（まだ書いていないモジュール） | 左パネルの `graphical-rtl`（`grtl setup` で登録）からドラッグ |
 | 自分の SV のモジュール | 図の左の「部品置き場」から Cmd（Ctrl）+ ドラッグ |
 
+信号の一部だけをつなぐには、線をダブルクリックして `[7:0]` や `.r` と打つ。
 名前は `grtl generate` のときに `u_and`、`u_and2` … と自動で決まる。ポートと定数の名前はダブルクリックで変える。
 draw.io 標準の図形（Electrical など）は絵なので、回路には使わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
 
@@ -129,6 +130,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
 | `src/graphical_rtl/modules.py` | モジュールの一覧（`grtl modules`） |
 | `src/graphical_rtl/skill.py` / `skills/` | AI 向けのスキル（`grtl skill`） |
+| `src/graphical_rtl/concat.py` | 結合（concat）の図形 |
 | `src/graphical_rtl/stubs.py` | stub（まだ書いていないモジュール） |
 | `src/graphical_rtl/symbols.py` | プロジェクトのシンボル（`symbols.drawio`） |
 | `src/graphical_rtl/setup.py` | draw.io の左パネルへの登録（`grtl setup`） |
@@ -146,7 +148,7 @@ error: vpipe_top.drawio: cannot import:
 
 まだできないこと（スキーマは拡張できる形にしてある）：
 
-- 階層、スライス／結合、パラメータノード、generate for / if
+- 階層、パラメータノード、generate for / if
 - トップのパラメータに依存するポート幅（検出してエラーにする）
 - 配線の引き直しは export 時だけ。draw.io でブロックを動かすと、既存の折れ点は動かないので線が図形に被ることがある → `grtl generate` のあと `grtl export`
 - 自動配線は1本ずつ経路探索して数回引き直す方式で、交差がゼロになるとは限らない。多いときは `rules`（ネットラベル、間隔、コスト）で調整する（[docs/usage.md](docs/usage.md#レイアウトのルール)）

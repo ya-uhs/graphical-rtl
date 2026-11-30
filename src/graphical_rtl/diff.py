@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .drawio import Box, add_object, merge_style
-from .schema import Design, InstanceNode, PinRef, PortRef, StubNode, parse_source, sink_of
+from .schema import AnyNode, ConcatNode, Design, PinRef, PortRef, StubNode, parse_source, sink_of
 
 Op = Literal["add", "remove", "change"]
 
@@ -38,7 +38,9 @@ class Change:
         return f"{mark} {self.kind} {self.key}: {self.old} -> {self.new}"
 
 
-def _node_desc(n: InstanceNode) -> str:
+def _node_desc(n: AnyNode) -> str:
+    if isinstance(n, ConcatNode):
+        return f"concat of {len(n.inputs)}"
     params = ", ".join(f"{k}={v}" for k, v in n.params.items())
     return f"{n.kind} {n.module}" + (f" #({params})" if params else "")
 
@@ -83,6 +85,10 @@ def diff_designs(old: Design, new: Design) -> list[Change]:
         elif b is None and a is not None:
             out.append(Change("remove", "node", k, old=_node_desc(a)))
         elif a is not None and b is not None:
+            if isinstance(a, ConcatNode) or isinstance(b, ConcatNode):
+                if _node_desc(a) != _node_desc(b):
+                    out.append(Change("change", "node", k, _node_desc(a), _node_desc(b)))
+                continue
             if (a.kind, a.module, a.params) != (b.kind, b.module, b.params):
                 out.append(Change("change", "node", k, _node_desc(a), _node_desc(b)))
             if isinstance(a, StubNode) and isinstance(b, StubNode) and a.ports != b.ports:
@@ -117,10 +123,10 @@ def diff_designs(old: Design, new: Design) -> list[Change]:
 # ---------------------------------------------------------------------------
 
 
-def _driver_cell(src_text: str) -> str | None:
+def _driver_cell(src_text: str, d: Design) -> str | None:
     """Cell id of what drives a wire (None for constants)."""
     try:
-        r = parse_source(src_text).ref
+        r = parse_source(src_text, d.ports).ref
     except ValueError:
         return None
     if isinstance(r, PinRef):
@@ -171,7 +177,7 @@ def annotate(drawio_text: str, old: Design, new: Design, changes: list[Change],
     # Every wire into or out of a new block is new too.
     for sink, src in sources_new.items():
         inst = sink.rpartition(".")[0]
-        drv = _driver_cell(src) or ""
+        drv = _driver_cell(src, new) or ""
         if inst in born or any(drv.startswith(f"pin:{b}.") for b in born):
             mark_wire(sink, ADD)
 
@@ -180,7 +186,7 @@ def annotate(drawio_text: str, old: Design, new: Design, changes: list[Change],
     for c in changes:
         if c.kind != "wire" or c.op not in ("remove", "change") or c.old is None:
             continue
-        drv = _driver_cell(c.old)
+        drv = _driver_cell(c.old, old)
         dst = f"pin:{c.key}" if "." in c.key else f"port:{c.key}"
         if drv is None or drv not in by_id or dst not in by_id:
             continue

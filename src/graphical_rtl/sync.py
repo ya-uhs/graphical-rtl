@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import cast
 
 from .check import DesignError, Resolved, did_you_mean, logic_module, resolve
+from .concat import mark_bits
 from .diff import Change, annotate, diff_designs
 from .drawio import read_names, read_stamp
 from .export import auto_layout, export_drawio
@@ -191,6 +192,8 @@ def _ordered_like(new: dict[str, object], old: object) -> dict[str, object]:
 
 
 def read_drawio(p: Paths) -> Imported:
+    if not p.drawio.exists():
+        raise SyncError(f"no such diagram: {p.drawio}")
     try:
         return import_drawio(p.drawio.read_text(), p.base)
     except ImportFailed as e:
@@ -264,7 +267,7 @@ def _symbols_used(p: Paths) -> str:
         symbols = load_symbols(p.base, design.symbols)
     except (YamlError, SvError):
         return ""
-    used = sorted({n.module for n in design.nodes.values()} & set(symbols))
+    used = sorted({n.module for n in design.instances.values()} & set(symbols))
     return hashlib.sha1(repr([(m, symbols[m]) for m in used]).encode()).hexdigest()[:12] if used else ""
 
 
@@ -424,7 +427,7 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
     else:
         log(f"generate: {out} (unchanged)")
     parts: list[Path] = []
-    for name in sorted({n.module for n in res.design.nodes.values()} & set(lib.builtin)):
+    for name in sorted({n.module for n in res.design.instances.values()} & set(lib.builtin)):
         part, sv = out_dir / "grtl_parts" / f"{name}.sv", lib.builtin[name].read_text()
         part.parent.mkdir(exist_ok=True)
         if not part.exists() or part.read_text() != sv:
@@ -433,7 +436,7 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
         parts.append(part)
     declared, _ = stubs_of(res.design)
     for name, s in declared.items():
-        users = ", ".join(n for n, x in res.design.nodes.items() if x.kind == "stub" and x.module == name)
+        users = ", ".join(n for n, x in res.design.instances.items() if x.kind == "stub" and x.module == name)
         if name in lib.written:
             log(f"warning: {users}: '{name}' is written by now (it is in the file list): make it kind: block")
             continue
@@ -601,7 +604,21 @@ def run_generate(path: Path, out_dir: Path, log: Log, tidy: bool = False) -> Pat
         do_export(p, log)
         _save_state(p)
     write_library(p, log)
+    _write_bits(p, log)
     return generate(p, out_dir, log)
+
+
+def _write_bits(p: Paths, log: Log) -> None:
+    """The inputs of a concat that was drawn (or whose widths changed) say which bits they are."""
+    if not load_design(p.yaml).nodes.keys() - load_design(p.yaml).instances.keys():
+        return
+    res, _lib = resolve_yaml(p)
+    old = p.drawio.read_text()
+    text = mark_bits(old, res)
+    if text != old:
+        p.drawio.write_text(text)
+        log(f"update: {p.drawio.name}: the bits of the concats")
+        _save_state(p)
 
 
 def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path | None = None,
@@ -657,6 +674,7 @@ def force(path: Path, direction: str, log: Log, relayout: bool = False) -> None:
                 if cur[k] is not None and cur[k] != state.get(k)}
     if direction == "import":
         do_import(p, log)
+        _write_bits(p, log)
     else:
         do_export(p, log, relayout)
     for k, old in unsynced.items():

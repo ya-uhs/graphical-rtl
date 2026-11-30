@@ -10,6 +10,7 @@ not wipe out what people (or AI) wrote in the YAML.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -37,7 +38,16 @@ def load(path: Path) -> Any:
     try:
         return _yaml().load(path.read_text())
     except Exception as e:  # ruamel raises many kinds (duplicate keys, syntax)
-        raise YamlError(f"{path}: {e}") from e
+        raise YamlError(f"{path}: {e}{_quote_hint(e)}") from e
+
+
+def _quote_hint(e: Exception) -> str:
+    """Bits of a signal are the usual reason for a syntax error: [ ] mean a list in YAML."""
+    mark = getattr(e, "problem_mark", None)
+    buf = getattr(mark, "buffer", None)
+    line = buf.split("\n")[mark.line] if isinstance(buf, str) and mark is not None else ""
+    m = re.search(r"(?<![\"'\w.~])~?[A-Za-z_][\w.]*\[[^\]\"']*\](?:[\w.]|\[[^\]]*\])*", line)
+    return f"\nput bits in quotes: \"{m.group(0)}\"" if m else ""
 
 
 def load_design(path: Path) -> Design:
@@ -52,7 +62,7 @@ def load_design_text(text: str, name: str) -> Design:
     try:
         data = _yaml().load(text)
     except Exception as e:
-        raise YamlError(f"{name}: {e}") from e
+        raise YamlError(f"{name}: {e}{_quote_hint(e)}") from e
     try:
         return Design.model_validate(_plain(data))
     except Exception as e:
@@ -173,7 +183,7 @@ def _merge_node(old: Any, new: Mapping[str, Any]) -> Any:
     for k in [k for k in m if k not in new]:
         del m[k]
     for k, v in new.items():
-        depth = 0 if k in ("params", "unused") else None
+        depth = 0 if k in ("params", "unused", "inputs") else None
         if k in m:
             m[k] = _merge(m[k], v, depth)
         else:

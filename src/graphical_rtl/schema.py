@@ -22,16 +22,18 @@ on output ports) maps each sink to exactly one source:
 
     cfg_en           top-level input port
     u_tpg.m_data     instance output pin
+    u_cam.px.r       part of a signal: a field (.r), bits ([7:0]), or a field's bits
     ~u_and.y         inverted (bubble on the sink end)
     1'b0  8'hFF  '0  constant (sized literal, '0/'1, or pkg::ENUM_VALUE)
 
-Nodes are a discriminated union on `kind`, so new node kinds (slice, concat,
-parameter, generate...) can be added without changing existing files.
+Nodes are a discriminated union on `kind`, so new node kinds (parameter, generate...)
+can be added without changing existing files.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Container
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -147,9 +149,29 @@ class StubNode(InstanceNodeBase):
         return out
 
 
-Node = Annotated[BlockNode | LogicNode | StubNode, Field(discriminator="kind")]
+class ConcatNode(_Model):
+    """Signals joined to a wider one, like {a, b} in SV: the first input is the high end.
+    It is not an instance; its pins are in1, in2, ... (from the top) and y."""
+
+    kind: Literal["concat"]
+    inputs: list[str] = Field(default_factory=list[str])
+
+    @property
+    def connect(self) -> dict[str, str]:
+        """input pin -> source, as for an instance ("": not connected)"""
+        return {f"in{i + 1}": s for i, s in enumerate(self.inputs) if s}
+
+    @property
+    def pins(self) -> list[str]:
+        return [f"in{i + 1}" for i in range(len(self.inputs))]
+
+
+CONCAT_OUT = "y"
+
 InstanceNode = BlockNode | LogicNode | StubNode
-NODE_KINDS: tuple[str, ...] = ("block", "logic", "stub")
+AnyNode = InstanceNode | ConcatNode
+Node = Annotated[AnyNode, Field(discriminator="kind")]
+NODE_KINDS: tuple[str, ...] = ("block", "logic", "stub", "concat")
 
 
 class SvStyle(_Model):
@@ -201,6 +223,10 @@ class Design(_Model):
     parameters: dict[str, int] = Field(default_factory=dict[str, int])
     ports: dict[str, TopPort] = Field(default_factory=dict[str, TopPort])
     nodes: dict[str, Node] = Field(default_factory=dict[str, Node])
+
+    @property
+    def instances(self) -> dict[str, InstanceNode]:
+        return {k: n for k, n in self.nodes.items() if not isinstance(n, ConcatNode)}
 
 
 def canon_param_value(v: ParamValue) -> ParamValue:
@@ -255,6 +281,8 @@ class Const:
 class Source:
     ref: PortRef | PinRef | Const
     invert: bool = False
+    # Which part of the signal: ".r", "[7:0]", ".r[3:0]" ("": all of it).
+    select: str = ""
 
     def __str__(self) -> str:
         r = self.ref
@@ -264,13 +292,33 @@ class Source:
             body = r.key
         else:
             body = r.port
-        return ("~" if self.invert else "") + body
+        return ("~" if self.invert else "") + body + self.select
 
 
 _SIZED_RE = re.compile(r"(\d+)'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+\Z")
 _FILL_RE = re.compile(r"'[01xXzZ]\Z")
 _ENUM_RE = re.compile(rf"{IDENT}::{IDENT}\Z")
-_REF_RE = re.compile(rf"(~?)({IDENT})(?:\.({IDENT}))?\Z")
+_INDEX = r"[\w$+\-*/() ]+"
+_SELECT = rf"(?:\.{IDENT}|\[{_INDEX}(?::{_INDEX})?\])"
+_SELECT_RE = re.compile(rf"(?:{_SELECT}\s*)+\Z")
+_REF_RE = re.compile(rf"(~?)({IDENT})((?:{_SELECT}\s*)*)\Z")
+_FIELD_RE = re.compile(rf"\.({IDENT})")
+
+
+def parse_select(text: str) -> str:
+    """A part of a signal, as it is written on a wire. Raises ValueError."""
+    t = text.strip()
+    if not _SELECT_RE.match(t) or t.count("(") != t.count(")"):
+        raise ValueError(f"'{t}' is not a part of a signal (bits [7:0], a bit [3], or a field .name)")
+    return re.sub(r"\s+", "", t)
+
+
+def split_select(text: str) -> tuple[str, str]:
+    """("ctrl", "[5:0]") of "ctrl[5:0]"."""
+    m = re.match(rf"({IDENT})\s*(.*)\Z", text.strip(), re.S)
+    if m is None or not m.group(2):
+        return text.strip(), ""
+    return m.group(1), parse_select(m.group(2))
 
 
 def parse_const(text: str) -> Const | None:
@@ -282,8 +330,9 @@ def parse_const(text: str) -> Const | None:
     return None
 
 
-def parse_source(text: str) -> Source:
-    """Parse a source string. Raises ValueError with a readable message."""
+def parse_source(text: str, ports: Container[str] = ()) -> Source:
+    """Parse a source string. Raises ValueError with a readable message. ports: the names
+    of the top-level ports ("a.b" is a field of the port a, or the pin b of a block a)."""
     t = str(text).strip()
     if (c := parse_const(t)) is not None:
         return Source(c)
@@ -292,14 +341,16 @@ def parse_source(text: str) -> Source:
     if re.fullmatch(r"\d*'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+|-?\d+", t):
         raise ValueError(f"'{t}': constants must be sized (e.g. 8'hFF), or '0 / '1")
     m = _REF_RE.match(t)
-    if not m:
+    if not m or t.count("(") != t.count(")"):
         raise ValueError(
-            f"'{t}': expected <port>, <instance>.<port>, ~<source> or a sized constant"
+            f"'{t}': expected <port>, <instance>.<port>, a part of one ([7:0], .field), "
+            "~<source> or a sized constant"
         )
-    inv = m.group(1) == "~"
-    if m.group(3) is None:
-        return Source(PortRef(m.group(2)), inv)
-    return Source(PinRef(m.group(2), m.group(3)), inv)
+    inv, name, rest = m.group(1) == "~", m.group(2), re.sub(r"\s+", "", m.group(3))
+    pin = _FIELD_RE.match(rest)
+    if pin is None or name in ports:
+        return Source(PortRef(name), inv, rest)
+    return Source(PinRef(name, pin.group(1)), inv, rest[pin.end():])
 
 
 def sink_of(inst: str | None, port: str) -> str:
@@ -420,6 +471,9 @@ def design_to_data(d: Design) -> dict[str, object]:
     out["ports"] = ports
     nodes: dict[str, object] = {}
     for name, n in d.nodes.items():
+        if isinstance(n, ConcatNode):
+            nodes[name] = {"kind": n.kind, "inputs": list(n.inputs)}
+            continue
         e = {"kind": n.kind, "module": n.module}
         if isinstance(n, StubNode):
             e["ports"] = dict(n.ports)

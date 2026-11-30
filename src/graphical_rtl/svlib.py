@@ -509,6 +509,44 @@ class SvLibrary:
                     res.types[key] = PortInfo(var, "inout", tname, width, unpacked, is_enum)
         return res
 
+    def select_types(self, top_params: dict[str, int], selects: dict[str, tuple[PortInfo, str]],
+                     ) -> tuple[dict[str, PortInfo], dict[str, str]]:
+        """What parts of signals are: key -> (signal, "[7:0]") to key -> type, and what is
+        wrong with the others."""
+        lines = [f"module {PROBE};"]
+        lines += [f"  localparam int {k} = {v};" for k, v in top_params.items()]
+        line_of: dict[int, str] = {}
+        for i, (key, (sig, sel)) in enumerate(selects.items()):
+            lines.append(f"  {sig.decl(f'__grtl_v{i}')};")
+            lines.append(f"  var type(__grtl_v{i}{sel}) __grtl_s{i};")
+            line_of[len(lines)] = key
+        lines.append("endmodule")
+        name = "<grtl-selects>"
+        comp = self._compile("\n".join(lines) + "\n", name)
+        errors: dict[str, str] = {}
+        for _f, ln, _err, msg in self._diags(comp, name):
+            if ln in line_of:  # also what is only a warning in SV (bits that are not there)
+                errors.setdefault(line_of[ln], msg)
+        types: dict[str, PortInfo] = {}
+        vars_ = {m.name: m for top in top_instances(comp) if top.name == PROBE
+                 for m in members(top) if isinstance(m, ast.VariableSymbol)}
+        for i, (key, (_sig, sel)) in enumerate(selects.items()):
+            var = vars_.get(f"__grtl_s{i}")
+            if key in errors or var is None:
+                errors.setdefault(key, "not a part of the signal")
+                continue
+            t = var.type
+            try:
+                tname, unpacked, is_enum = _type_info(t)
+            except SvError as e:
+                errors[key] = str(e)
+                continue
+            width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
+            if sel.endswith("]") and re.fullmatch(r"logic \[\d+:\d+\]", tname):
+                tname = f"logic [{width - 1}:0]"  # not "logic [9:2]"
+            types[key] = PortInfo(key, "inout", tname, width, unpacked, is_enum)
+        return types, errors
+
     # -- checking generated code ---------------------------------------------
 
     def check_top(self, sv_text: str, filename: str, top: str) -> list[str]:

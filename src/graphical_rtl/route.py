@@ -45,6 +45,16 @@ class Wire:
     net: str  # driver key: wires of one net may share segments
     src: Point  # connection point on the driver (wire leaves to the right)
     dst: Point  # connection point on the sink (wire arrives from the left)
+    room: float = 0  # straight run into the sink, for what is written on it
+
+    @property
+    def src_stub(self) -> Point:
+        return (_stub_x(self.src[0], 1), self.src[1])
+
+    @property
+    def dst_stub(self) -> Point:
+        room = min(self.room, self.dst[0] - self.src[0] - 2 * STUB - GRID)
+        return (_stub_x(self.dst[0] - max(room - STUB, 0), -1), self.dst[1])
 
 
 def route_tag(points: list[tuple[float, float]]) -> str:
@@ -66,8 +76,7 @@ class Router:
         self.wires = wires
         self.bend = bend
         self.cross = cross
-        stubs = [(_stub_x(w.src[0], 1), w.src[1]) for w in wires]
-        stubs += [(_stub_x(w.dst[0], -1), w.dst[1]) for w in wires]
+        stubs = [w.src_stub for w in wires] + [w.dst_stub for w in wires]
         xs_all = [b.x for b in obstacles] + [b.right for b in obstacles] + [p[0] for p in stubs]
         ys_all = [b.y for b in obstacles] + [b.bottom for b in obstacles] + [p[1] for p in stubs]
         if not xs_all:
@@ -100,11 +109,12 @@ class Router:
         self.occ: dict[int, dict[str, list[int]]] = {}
         # wire key -> the (point, mask) it occupies
         self.paths: dict[str, list[tuple[int, int]]] = {}
-        # points on a pin's lead-in: crossing there is hard to read
-        self.leads: set[int] = set()
+        # points on a pin's lead-in, where a crossing is hard to read: how much worse it
+        # is there (most of all where something is written on the wire)
+        self.leads: dict[int, int] = {}
         for w in wires:  # reserve every pin's stub before routing anything
-            self._occupy_run(w.net, w.src[0], _stub_x(w.src[0], 1), w.src[1], True)
-            self._occupy_run(w.net, _stub_x(w.dst[0], -1), w.dst[0], w.dst[1], True)
+            self._occupy_run(w.net, w.src[0], w.src_stub[0], w.src[1], 3)
+            self._occupy_run(w.net, w.dst_stub[0], w.dst[0], w.dst[1], 10 if w.room else 3)
 
     # -- grid helpers --------------------------------------------------------
 
@@ -125,7 +135,7 @@ class Router:
         if c == [0, 0]:
             del d[net]
 
-    def _occupy_run(self, net: str, xa: float, xb: float, y: float, lead: bool = False) -> None:
+    def _occupy_run(self, net: str, xa: float, xb: float, y: float, lead: int = 0) -> None:
         j = bisect.bisect_left(self.ys, y)
         if j >= len(self.ys) or self.ys[j] != y:
             return
@@ -133,7 +143,7 @@ class Router:
         for i in range(bisect.bisect_left(self.xs, lo), bisect.bisect_right(self.xs, hi)):
             self._mark(net, j * self.nx + i, H)
             if lead:
-                self.leads.add(j * self.nx + i)
+                self.leads[j * self.nx + i] = lead
 
     def occupy_polyline(self, net: str, pts: list[Point]) -> None:
         """Reserve a wire drawn by hand (axis-aligned segments only)."""
@@ -155,7 +165,7 @@ class Router:
         o = self.occ.get(p)
         if not o:
             return 0.0, 0.0, 0.0
-        cross = self.cross * (3 if p in self.leads else 1)
+        cross = self.cross * self.leads.get(p, 1)
         ch = cv = cc = 0.0
         for n, (uh, uv) in o.items():
             if n == net:
@@ -240,10 +250,8 @@ class Router:
 
     def route(self, w: Wire) -> list[Point] | None:
         """Bend points of the wire (without its two ends), or None if no route."""
-        sp = (_stub_x(w.src[0], 1), w.src[1])
-        gp = (_stub_x(w.dst[0], -1), w.dst[1])
-        s = self._index(*sp)
-        g = self._index(*gp)
+        s = self._index(*w.src_stub)
+        g = self._index(*w.dst_stub)
         if s is None or g is None:
             return None
         saved = self.blocked[s], self.blocked[g]

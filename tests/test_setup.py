@@ -25,7 +25,8 @@ def test_panel_has_the_generic_parts() -> None:
     assert {p.title for p in panel_parts()} == {
         "input port", "output port", "net label (name of a top-level port)", "constant",
         "junction (a wire branches)", "inverted wire", *ORDER, "stub (module to be written)",
-        "input pin of a stub (drop it on one)", "output pin of a stub (drop it on one)"}
+        "input pin of a stub (drop it on one)", "output pin of a stub (drop it on one)",
+        "concat (joins signals; the top one is the high end)", "input of a concat (drop it on one)"}
 
 
 OTHER: dict[str, Any] = {"title": {"main": "Mine"}, "entries": [{"id": "mine", "libs": []}]}

@@ -17,6 +17,8 @@ compatibility: grtl コマンド（graphical-rtl）が必要
 4. **`grtl generate <top>.yaml`**：エラーが無くなるまで 3 に戻る。`warning:` は直さず、報告に含める
 5. **`grtl diff <top>.yaml`** の出力を報告に貼り、レビューを頼む（git に前の版があるとき）。変更を色付けした図が `gen/<top>.diff.drawio` に出る。図を開いている人には、draw.io の「ファイルが変更されました」の帯をクリックしてもらう
 
+lint やシミュレーションに渡すときは `-F gen/<top>.f`（Verilator の場合。`-f` ではパスが合わない）。
+
 ## 例
 
 ```yaml
@@ -40,6 +42,7 @@ nodes:
 
 - 線は**入力側**に書く：`connect` は「入力ピン: 駆動元」。出力ポートは `from:`
 - 入力ピンはすべてつなぐ。使わない出力は `unused` に書く
+- 信号の一部は `u_cam.px.r`、`"ctrl[5:0]"`（`[ ]` は引用符で囲む）。並べるなら `kind: concat`（`inputs:` は上位から、出力は `.y`）。このためだけの SV モジュールは要らない
 - `kind` は、下位モジュールなら `block`、ゲートや FF のような小さな部品なら `logic`
 
 ## 守ること
@@ -62,4 +65,5 @@ nodes:
 | `input port 'x' is not connected` | つなぎ忘れか、要らないポート。人に聞く |
 | `width mismatch: a -> b (8 vs 9 bits)` | つなぐ先か `params` の間違い。`grtl modules` で幅を見る |
 | `module 'x' is not in the file list` / `has no port 'x'` | 打ち間違い。候補か `grtl modules` を見る |
-| `cannot infer its type` | 外部ポートに `type` を書く（ポートから出力ポートへの直結など） |
+| `cannot infer its type` | 外部ポートに `type` を書く（一部しか使わない、concat にしかつながらないなど） |
+| `put bits in quotes` | `[ ]` を含む駆動元を `"..."` で囲む |

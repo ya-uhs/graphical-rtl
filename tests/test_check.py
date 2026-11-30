@@ -19,7 +19,8 @@ def test_parse_source() -> None:
     assert parse_source("8'hFF").ref == Const("8'hFF", 8)
     assert parse_source("'0").ref == Const("'0", None)
     assert parse_source("vid_pkg::MODE_A").ref == Const("vid_pkg::MODE_A", None)
-    for bad in ("16", "'hFF", "~1'b0", "a.b.c", "u-x"):
+    for bad in ("16", "'hFF", "~1'b0", "u-x", "a..b", "a.b.", "a[1", "a[]", "a[1:]", "a[(1]", "a[1;2]",
+                "8'hFF[3:0]", "a [x] b"):
         with pytest.raises(ValueError):
             parse_source(bad)
 
@@ -39,10 +40,10 @@ def test_valid(design: Design, lib: SvLibrary) -> None:
 
 def test_unknown_things(design: Design, lib: SvLibrary) -> None:
     d = design.model_copy(deep=True)
-    d.nodes["u_mux"].params["DWX"] = 1
+    d.instances["u_mux"].params["DWX"] = 1
     d.nodes["u_mux"].connect["sel"] = "u_sel_reg.qq"
     d.nodes["u_tpg"].connect["enable"] = "cfg_nope"
-    d.nodes["u_tpg"].params["H_ACTIVE"] = "H_NOPE"
+    d.instances["u_tpg"].params["H_ACTIVE"] = "H_NOPE"
     msg = _errors(d, lib)
     assert "u_mux: module 'axis_mux2' has no parameter 'DWX'" in msg
     assert "u_mux.sel: 'lg_reg' has no port 'qq'" in msg
@@ -64,7 +65,7 @@ def test_unused_output(design: Design, lib: SvLibrary) -> None:
     d = design.model_copy(deep=True)
     del d.ports["stats"]
     assert "u_stats.stats: output is not connected" in _errors(d, lib)
-    d.nodes["u_stats"].unused.append("stats")
+    d.instances["u_stats"].unused.append("stats")
     resolve(d, lib)
 
 
@@ -87,7 +88,7 @@ def test_explicit_port_type(design: Design, lib: SvLibrary) -> None:
 
 def test_width_from_top_parameter_rejected(design: Design, lib: SvLibrary) -> None:
     d = design.model_copy(deep=True)
-    d.nodes["u_mux"].params["DW"] = "H_ACTIVE"
+    d.instances["u_mux"].params["DW"] = "H_ACTIVE"
     assert "depends on a top-level parameter" in _errors(d, lib)
 
 

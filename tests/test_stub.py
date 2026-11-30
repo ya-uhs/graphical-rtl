@@ -371,7 +371,7 @@ def test_part(tmp_path: Path) -> None:
     log = _generate(p)
     assert "update: t.drawio: named u_my_filter" in log
     assert "my_filter u_my_filter (" in _gen(p, "t.sv")
-    assert load_design_text(p.yaml.read_text(), "t").nodes["u_my_filter"].module == "my_filter"
+    assert load_design_text(p.yaml.read_text(), "t").instances["u_my_filter"].module == "my_filter"
 
 
 def test_stub_sv_is_plain() -> None:

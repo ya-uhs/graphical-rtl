@@ -6,6 +6,7 @@ Shapes that are part of the circuit carry a ``grtl`` attribute:
     grtl="block"   instance of a module: instance, module, param_<NAME>, unused
     grtl="logic"   same, drawn as a logic node
     grtl="pin"     child of a block: port   (inputs on the left, outputs on the right)
+    grtl="concat"  joins signals: instance. Its input pins count from the top
     grtl="port"    top-level port: name, dir, type
     grtl="const"   constant: value
     grtl="label"   net label: name of a top-level port, next to a pin instead of a
@@ -14,7 +15,8 @@ Shapes that are part of the circuit carry a ``grtl`` attribute:
 
 Wires are plain edges between a driver (output pin, input port, constant) and a
 sink (input pin, output port). An oval arrow head at the sink end means the
-signal is inverted. Everything else is decoration and is kept verbatim.
+signal is inverted. A text on a wire ([7:0], .r) is the part of the signal that it
+carries. Everything else is decoration and is kept verbatim.
 
 Cell ids written by the exporter are derived from names, so the file diffs well:
 ``node:<inst>``, ``pin:<inst>.<port>``, ``port:<name>``, ``const:<sink>``,
@@ -127,6 +129,12 @@ STYLE = {
     "pin_out": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;"
     "spacingRight=3;points=[[1,0.5,0]];movable=0;deletable=0;" + LOCK,
+    "concat": "rounded=0;html=1;fillColor=#444444;strokeColor=#444444;fontSize=10;verticalLabelPosition=bottom;"
+    "verticalAlign=top;container=1;collapsible=0;recursiveResize=0;connectable=0;rotatable=0;",
+    "pin_concat": "fontColor=#ffffff;movable=1;deletable=1;",
+    # The part of a signal that a wire carries, written on it.
+    "select": "edgeLabel;html=1;align=center;verticalAlign=bottom;resizable=0;points=[];fontSize=11;fontStyle=1;"
+    "fontColor=#b85450;labelBackgroundColor=none;spacingBottom=2;",
     # A port that the module does not have any more, with a wire still on it.
     "pin_stale": "fillColor=#f8cecc;strokeColor=#b85450;fontColor=#b85450;dashed=1;",
     "pin_unused": "fillColor=#cccccc;fontColor=#999999;",

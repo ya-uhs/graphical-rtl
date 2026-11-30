@@ -13,8 +13,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .schema import (
+    CONCAT_OUT,
     PARAM_VALUE_RE,
     SV_KEYWORDS,
+    ConcatNode,
     Const,
     Design,
     PinRef,
@@ -61,18 +63,15 @@ class Resolved:
     # Interface output pins ("u_x.m_axis"): parameters of the interface instance
     # declared for them in the top (interface parameter -> SV value).
     iface_params: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
+    # Wires that carry a part of a signal: sink -> type of that part.
+    selects: dict[str, PortInfo] = field(default_factory=dict[str, PortInfo])
 
     def sink_type(self, sink: str) -> PortInfo:
         inst, _, port = sink.rpartition(".")
         return self.pins[inst][port] if inst else self.port_types[port]
 
-    def source_type(self, src: Source) -> PortInfo | None:
-        r = src.ref
-        if isinstance(r, PinRef):
-            return self.pins[r.inst][r.port]
-        if isinstance(r, PortRef):
-            return self.port_types[r.port]
-        return None
+    def is_concat(self, node: str) -> bool:
+        return isinstance(self.design.nodes.get(node), ConcatNode)
 
 
 def driver_key(src: Source) -> str | None:
@@ -108,6 +107,10 @@ def _norm_scalar(t: PortInfo) -> str:
         if t.full_type in (f"{base} [0:0]", base):
             return base
     return t.full_type
+
+
+def vector(width: int) -> str:
+    return "logic" if width == 1 else f"logic [{width - 1}:0]"
 
 
 def param_sv(value: int | str) -> str:
@@ -176,7 +179,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     stubs, differ = stubs_of(design)
     for iname, msg in differ:
         err(f"{iname}: {msg}", f"node:{iname}")
-    for iname, node in design.nodes.items():
+    for iname, node in design.instances.items():
         if node.kind != "stub":
             if node.module in lib.stubs:
                 err(f"{iname}: '{node.module}' is only a stub: mark this one as a stub, too", f"node:{iname}")
@@ -192,7 +195,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
 
     # -- parameters ------------------------------------------------------------
     specs: dict[str, InstSpec] = {}
-    for iname, node in design.nodes.items():
+    for iname, node in design.instances.items():
         m = mods.get(node.module)
         if m is None:
             why = lib.module_error(node.module)
@@ -249,13 +252,20 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     pins: dict[str, dict[str, PortInfo]] = {
         n: {p.name: p for p in ps} for n, ps in elab.ports.items()
     }
+    concats = {k: n for k, n in design.nodes.items() if isinstance(n, ConcatNode)}
+    for iname, node in concats.items():  # how wide they are follows from what goes in
+        if len(node.inputs) < 2:
+            err(f"{iname}: a concat needs two inputs or more", f"node:{iname}")
+        pins[iname] = {p: PortInfo(p, "input", "logic", 0) for p in node.pins}
+        pins[iname][CONCAT_OUT] = PortInfo(CONCAT_OUT, "output", "logic", 0)
+    pins = {n: pins[n] for n in design.nodes if n in pins}
 
     # -- sources ---------------------------------------------------------------
     sinks: dict[str, Source] = {}
 
     def check_source(sink: str, text: str, refs: tuple[str, ...]) -> None:
         try:
-            src = parse_source(text)
+            src = parse_source(text, design.ports)
         except ValueError as e:
             err(f"{sink}: {e}", *refs)
             return
@@ -276,7 +286,8 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if r.inst in pins:
                 pi = pins[r.inst].get(r.port)
                 if pi is None:
-                    err(f"{sink}: '{n.module}' has no port '{r.port}'"
+                    err(f"{sink}: '{r.inst}' is a concat: its output is {r.inst}.{CONCAT_OUT}"
+                        if isinstance(n, ConcatNode) else f"{sink}: '{n.module}' has no port '{r.port}'"
                         + did_you_mean(r.port, pins[r.inst]), *refs)
                     return
                 if pi.direction != "output":
@@ -304,11 +315,11 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         for pname, text in node.connect.items():
             sink = sink_of(iname, pname)
             pi = pins[iname].get(pname)
-            if pi is None:
+            if pi is None and not isinstance(node, ConcatNode):
                 err(f"{sink}: '{node.module}' has no port '{pname}'"
                     + did_you_mean(pname, pins[iname]), f"wire:{sink}", f"node:{iname}")
                 continue
-            if pi.direction != "input":
+            if pi is not None and pi.direction != "input":
                 err(f"{sink}: '{pname}' is an {pi.direction}; only inputs are listed in connect",
                     f"wire:{sink}")
                 continue
@@ -327,7 +338,9 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     for iname, node in design.nodes.items():
         if iname not in pins:
             continue
-        for u in node.unused:
+        unused = [] if isinstance(node, ConcatNode) else node.unused
+        for u in unused:
+            assert not isinstance(node, ConcatNode)
             pi = pins[iname].get(u)
             if pi is None or pi.direction != "output":
                 err(f"{iname}: unused '{u}' is not an output of '{node.module}'", f"node:{iname}")
@@ -336,46 +349,131 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                     f"{', '.join(fanout[f'{iname}.{u}'])}", f"pin:{iname}.{u}")
         for pname, pi in pins[iname].items():
             key = f"{iname}.{pname}"
-            if pi.direction == "output" and key not in fanout and pname not in node.unused:
-                err(f"{key}: output is not connected (list it in 'unused' if intended)",
-                    f"pin:{key}")
+            if pi.direction == "output" and key not in fanout and pname not in unused:
+                err(f"{key}: output is not connected" + ("" if iname in concats
+                    else " (list it in 'unused' if intended)"), f"pin:{key}")
 
-    # -- top-level port types --------------------------------------------------
+    # -- types: input ports, parts of signals, concats, output ports -------------------
     port_types: dict[str, PortInfo] = {}
-    for pname, port in design.ports.items():
+    selects: dict[str, PortInfo] = {}
+
+    def infer(pname: str, seen: list[PortInfo]) -> None:
+        port = design.ports[pname]
         if port.type:
             t = elab.types.get(f"port:{pname}")
             if t is not None:
                 port_types[pname] = PortInfo(pname, port.dir, t.type, t.width, t.unpacked, t.is_enum)
-            continue
+            return
         # (interface ports always take their type from the pins they are wired to)
-        # Infer from the pins the port is wired to.
-        if port.dir == "input":
-            seen = [pins[s.rpartition(".")[0]][s.rpartition(".")[2]]
-                    for s in fanout.get(pname, []) if "." in s and s.rpartition(".")[0] in pins]
-        else:
-            src = sinks.get(pname)
-            seen = []
-            if src is not None and isinstance(src.ref, PinRef) and src.ref.inst in pins:
-                seen = [pins[src.ref.inst][src.ref.port]]
         if not seen:
             if pname in sinks or pname in fanout:
-                err(f"port '{pname}': cannot infer its type (only wired to ports/constants); "
-                    "give 'type'", f"port:{pname}")
-            continue
+                err(f"port '{pname}': cannot infer its type (only wired to ports/constants/concats, or only "
+                    "in part); give 'type'", f"port:{pname}")
+            return
         kinds = {_norm_scalar(t) for t in seen}
         if len(kinds) != 1:
             err(f"port '{pname}': connected pins have different types "
                 f"({', '.join(sorted(kinds))}); give 'type'", f"port:{pname}")
-            continue
+            return
         t = seen[0]
         tname = _norm_scalar(t) if not (t.unpacked or t.iface) else t.type
         port_types[pname] = PortInfo(pname, port.dir, tname, t.width, t.unpacked, t.is_enum,
                                      t.iface)
 
+    for pname, port in design.ports.items():
+        if port.dir == "input":
+            to = [s.rpartition(".") for s in fanout.get(pname, []) if not sinks[s].select]
+            infer(pname, [pins[i][p] for i, _, p in to if i in pins and i not in concats])
+
+    def base_type(src: Source) -> PortInfo | None:
+        """Type of the whole signal a wire comes from."""
+        if isinstance(src.ref, PinRef):
+            return pins.get(src.ref.inst, {}).get(src.ref.port)
+        return port_types.get(src.ref.port) if isinstance(src.ref, PortRef) else None
+
+    wanted: dict[str, tuple[PortInfo, str]] = {}
+    for sink, src in sinks.items():
+        t = base_type(src)
+        if not src.select or t is None:
+            continue
+        if isinstance(src.ref, PinRef) and src.ref.inst in concats:
+            err(f"{sink}: {src}: cannot take a part of a concat: take it from what goes in", f"wire:{sink}")
+        elif t.iface is not None:
+            err(f"{sink}: {src}: cannot take a part of the interface {t.type}", f"wire:{sink}")
+        else:
+            wanted[sink] = (t, src.select)
+    if wanted:
+        selects, wrong = lib.select_types(design.parameters, wanted)
+        for sink, msg in wrong.items():
+            err(f"{sink}: {sinks[sink]}: {msg}", f"wire:{sink}")
+
+    def type_of(sink: str) -> PortInfo | None:
+        """Type of what arrives at a sink (None: a constant, or not known)."""
+        src = sinks.get(sink)
+        if src is None:
+            return None
+        return selects.get(sink) if src.select else base_type(src)
+
+    # Concats, those that feed others first.
+    state: dict[str, bool] = {}  # False: being looked at
+
+    def join(name: str) -> None:
+        state[name] = False
+        total = 0
+        for p in concats[name].pins:
+            sink = sink_of(name, p)
+            src = sinks.get(sink)
+            if src is None:
+                total = -1
+                continue
+            r = src.ref
+            if isinstance(r, PinRef) and r.inst in concats:
+                if r.inst not in state:
+                    join(r.inst)
+                elif not state[r.inst]:
+                    err(f"{sink}: the concats feed each other in a loop", f"wire:{sink}", f"node:{name}")
+                    total = -1
+                    continue
+            t = type_of(sink)
+            width = t.width if t is not None else 0
+            if isinstance(r, Const):
+                if r.width is None:
+                    err(f"{sink}: {r.text} has no width: a concat needs a sized constant (e.g. 4'h0)", f"wire:{sink}")
+                width = r.width or 0
+            elif t is not None and (t.iface is not None or t.unpacked):
+                err(f"{sink}: cannot join {t.full_type} with other signals", f"wire:{sink}")
+                width = 0
+            if not width:
+                total = -1
+                continue
+            pins[name][p] = PortInfo(p, "input", vector(width), width)
+            total = total + width if total >= 0 else total
+        if total > 0:
+            pins[name][CONCAT_OUT] = PortInfo(CONCAT_OUT, "output", vector(total), total)
+        else:  # something is wrong with its inputs: nothing to say about what it drives
+            del pins[name][CONCAT_OUT]
+        state[name] = True
+
+    for name in concats:
+        if name not in state:
+            join(name)
+
+    for pname, port in design.ports.items():
+        if port.dir == "output":
+            t = type_of(pname)
+            if t is not None and isinstance(sinks[pname].ref, PortRef) and t.iface is not None:
+                port_types[pname] = t  # (an error, below)
+                continue
+            if t is not None or port.type or (pname in sinks and isinstance(sinks[pname].ref, Const)):
+                infer(pname, [t] if t is not None else [])  # (else the problem is at its source)
+
     # -- widths ----------------------------------------------------------------
     for sink, src in sinks.items():
         inst, _, pname = sink.rpartition(".")
+        if inst in concats:
+            if src.invert and (t := type_of(sink)) is not None and t.is_enum:
+                err(f"{sink}: cannot invert {t.full_type}", f"wire:{sink}")
+            continue
         if inst:
             dst = pins.get(inst, {}).get(pname)
         else:
@@ -393,10 +491,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 err(f"{sink}: width mismatch: constant {r.text} is {r.width} bits, "
                     f"{sink} is {dst.width} bits", f"wire:{sink}")
             continue
-        if isinstance(r, PinRef):
-            s = pins.get(r.inst, {}).get(r.port)
-        else:
-            s = port_types.get(r.port)
+        s = type_of(sink)
         if s is None:
             continue
         if s.iface is not None or dst.iface is not None:
@@ -482,7 +577,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     nets: dict[str, str] = {}
     for iname in pins:
         for pname, pi in pins[iname].items():
-            if pi.direction != "output":
+            if pi.direction != "output" or iname in concats:
                 continue
             net = design.sv.net(iname, pname)
             if net in names:
@@ -498,5 +593,5 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
 
     if issues:
         raise DesignError(issues)
-    return Resolved(design, mods, pins, port_types, sinks, fanout, iface_params)
+    return Resolved(design, mods, pins, port_types, sinks, fanout, iface_params, selects)
 

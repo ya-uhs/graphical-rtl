@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import cast
 
+from .concat import add_concat, add_input, symbol
 from .drawio import (
     STYLE,
     Box,
@@ -101,6 +102,19 @@ def stub_parts() -> list[Part]:
                                                           "dir": direction},
                    style, "1", Box(x, 0, PIN, PIN), edits="port")
         out.append(Part(f"{direction} pin of a stub (drop it on one)", model, 70, PIN))
+    return out
+
+
+def concat_parts() -> list[Part]:
+    """What joins signals, and more inputs for it."""
+    model, root = new_model()
+    bits = ["", ""]
+    s = symbol(bits)
+    add_concat(root, "u_cat?", Box(0, 0, s.w, s.h), bits)
+    out = [Part("concat (joins signals; the top one is the high end)", model, s.w, s.h, s.below)]
+    model, root = new_model()
+    add_input(root, "pin:new", "", "1", Box(0, 0, PIN, PIN))
+    out.append(Part("input of a concat (drop it on one)", model, PIN, PIN))
     return out
 
 

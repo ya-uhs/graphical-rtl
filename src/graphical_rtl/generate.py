@@ -10,7 +10,7 @@ module has interface ports; types are the lower modules' own type names. How it 
 from __future__ import annotations
 
 from .check import Resolved, driver_key
-from .schema import Const, PinRef, Source, SvStyle
+from .schema import CONCAT_OUT, ConcatNode, Const, PinRef, Source, SvStyle
 
 
 def _rows(rows: list[tuple[str, ...]], indent: str, align: bool) -> list[str]:
@@ -33,20 +33,33 @@ def _conn(name: str, expr: str, align: bool, last: bool) -> tuple[str, ...]:
 
 
 def net_names(res: Resolved) -> dict[str, str]:
-    """driver key -> name of the signal that carries it in the top."""
+    """driver key -> name of the signal that carries it in the top (of a concat: {...})."""
     d = res.design
     names: dict[str, str] = {p: p for p, port in d.ports.items() if port.dir == "input"}
     for iname, pins in res.pins.items():
         for pname, pi in pins.items():
-            if pi.direction != "output":
+            if pi.direction != "output" or res.is_concat(iname):
                 continue
             key = f"{iname}.{pname}"
             direct = [
                 s for s in res.fanout.get(key, [])
-                if "." not in s and not res.sinks[s].invert
+                if "." not in s and not res.sinks[s].invert and not res.sinks[s].select
             ]
             # An instance output that drives a top-level output uses the port itself.
             names[key] = direct[0] if direct else d.sv.net(iname, pname)
+
+    def join(name: str, node: ConcatNode) -> None:
+        srcs = [res.sinks[f"{name}.{p}"] for p in node.pins]
+        for src in srcs:  # those that feed it first
+            if isinstance(src.ref, PinRef) and src.ref.key not in names:
+                inner = d.nodes[src.ref.inst]
+                assert isinstance(inner, ConcatNode)
+                join(src.ref.inst, inner)
+        names[f"{name}.{CONCAT_OUT}"] = "{" + ", ".join(_expr(src, names) for src in srcs) + "}"
+
+    for name, node in d.nodes.items():
+        if isinstance(node, ConcatNode) and f"{name}.{CONCAT_OUT}" not in names:
+            join(name, node)
     return names
 
 
@@ -55,7 +68,7 @@ def _expr(src: Source, names: dict[str, str]) -> str:
         return src.ref.text
     k = driver_key(src)
     assert k is not None
-    return ("~" if src.invert else "") + names[k]
+    return ("~" if src.invert else "") + names[k] + src.select
 
 
 def _header(style: SvStyle, top: str, origin: str) -> list[str]:
@@ -102,7 +115,7 @@ def generate_sv(res: Resolved, origin: str = "") -> str:
     for iname, pins in res.pins.items():
         for pname, pi in pins.items():
             key = f"{iname}.{pname}"
-            if pi.direction == "output" and names[key] not in d.ports:
+            if pi.direction == "output" and names[key] not in d.ports and not res.is_concat(iname):
                 note = "" if key in res.fanout else "  // unused"
                 if pi.iface is not None:
                     params = res.iface_params.get(key, {})
@@ -120,7 +133,7 @@ def generate_sv(res: Resolved, origin: str = "") -> str:
         lines += _rows(if_rows, i1, st.align)
 
     # -- instances -------------------------------------------------------------
-    for iname, node in d.nodes.items():
+    for iname, node in d.instances.items():
         pins = res.pins[iname]
         lines.append("")
         plist3 = list(node.params.items())
