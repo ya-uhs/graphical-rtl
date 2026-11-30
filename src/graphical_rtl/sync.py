@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -23,7 +24,7 @@ from .check import DesignError, Resolved, did_you_mean, logic_module, resolve
 from .concat import mark_bits
 from .diff import Change, annotate, diff_designs
 from .drawio import read_names, read_stamp
-from .export import auto_layout, export_drawio
+from .export import auto_layout, export_drawio, label_sinks
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
 from .library import build_library, same_library
@@ -162,19 +163,38 @@ def resolve_yaml(p: Paths) -> tuple[Resolved, SvLibrary]:
 # ---------------------------------------------------------------------------
 
 
-def do_export(p: Paths, log: Log, relayout: bool = False) -> None:
-    """YAML -> draw.io. relayout: forget positions and bends (keep rules, decorations)."""
+def do_export(p: Paths, log: Log, relayout: bool = False, redraw: bool = False) -> None:
+    """YAML -> draw.io. Wires that still fit stay as they are drawn, unless redraw.
+    relayout: also forget positions and bends (keep rules, decorations)."""
     res, lib = resolve_yaml(p)
     layout = load_layout(p.layout)
     if relayout:
         layout = Layout(rules=layout.rules, decorations=layout.decorations, pages=layout.pages)
-    text, lay = export_drawio(res, layout)
     old = p.drawio.read_text() if p.drawio.exists() else None
+    start = time.monotonic()
+    text, lay = export_drawio(res, layout, old if old and not redraw and not relayout else "")
+    _slow(res, lay, time.monotonic() - start, log)
     text, _notes = refresh(text, lib, place=tray_place_of(old) if old else None)  # with the parts tray
     if text != old:
         p.drawio.write_text(text)
     write(p.layout, layout_to_data(lay), LAYOUT_HEADER)
     log(f"export: {p.yaml.name} -> {p.drawio.name}")
+
+
+SLOW = 5.0  # seconds
+MANY = 8  # blocks
+
+
+def _slow(res: Resolved, lay: Layout, seconds: float, log: Log) -> None:
+    """Drawing took long: say what would help. Ports that go to many blocks are what
+    takes time (and they read better as labels)."""
+    if seconds < SLOW:
+        return
+    labelled = label_sinks(res, lay)
+    wide = [k for k, sinks in res.fanout.items() if "." not in k and len(sinks) >= MANY and sinks[0] not in labelled]
+    log(f"note: drawing the wires took {seconds:.0f} s (only the first time, or with --tidy)"
+        + (f"; faster with labels instead of wires: net_labels: [{', '.join(wide)}] in the rules of the layout file"
+           if wide else ""))
 
 
 def _ordered_like(new: dict[str, object], old: object) -> dict[str, object]:
@@ -600,8 +620,9 @@ def add_symbols(p: Paths, modules: list[str], log: Log) -> Path:
 def run_generate(path: Path, out_dir: Path, log: Log, tidy: bool = False) -> Path:
     """tidy: also draw the diagram again (wires routed anew, everything where it is)."""
     p = Paths.for_design(path)
-    if sync(p, log) != "export" and tidy:
-        do_export(p, log)
+    sync(p, log)
+    if tidy:
+        do_export(p, log, redraw=True)
         _save_state(p)
     write_library(p, log)
     _write_bits(p, log)
@@ -643,7 +664,7 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
         log(str(c))
     if not changes:
         log(f"no changes since {since}")
-    text, lay = export_drawio(res, load_layout(p.layout))
+    text, lay = export_drawio(res, load_layout(p.layout), p.drawio.read_text() if p.drawio.exists() else "")
     t = lay.title
     anchor = (t.x + 340, t.y) if t is not None else (0.0, -120.0)
     marked = annotate(text, old, res.design, changes, f"{res.design.top}: changes since {since}", anchor)
@@ -676,7 +697,7 @@ def force(path: Path, direction: str, log: Log, relayout: bool = False) -> None:
         do_import(p, log)
         _write_bits(p, log)
     else:
-        do_export(p, log, relayout)
+        do_export(p, log, relayout, redraw=True)
     for k, old in unsynced.items():
         if files[k].read_bytes() != old:
             bak = files[k].with_name(files[k].name + ".bak")

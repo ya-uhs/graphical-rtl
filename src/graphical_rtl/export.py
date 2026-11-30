@@ -40,8 +40,11 @@ from .drawio import (
     merge_style,
     new_model,
     node_size,
+    page_model,
     pin_offset,
     port_size,
+    read_cells,
+    read_pages,
     title_size,
     to_text,
 )
@@ -56,6 +59,7 @@ from .schema import (
     LayoutRules,
     PinRef,
     PortRef,
+    Source,
     StubNode,
     SvStyle,
     design_to_data,
@@ -163,6 +167,16 @@ def layer_order(res: Resolved, names: list[str]) -> dict[str, int]:
     return layer
 
 
+def _clear(x: float, y: float, size: tuple[int, int], there: list[Box], gap: int) -> float:
+    """y, or the next one further down where nothing is in the way."""
+    w, h = size
+    side = 60  # room for wires between blocks next to each other
+    while hit := [b for b in there if x < b.right + side and b.x < x + w + side
+                  and y < b.bottom + gap / 2 and b.y < y + h + gap / 2]:
+        y = _snap(max(b.bottom for b in hit) + gap)
+    return y
+
+
 def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     """Fill in positions for everything that has none. Returns the full layout."""
     d = res.design
@@ -196,6 +210,7 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
             y0 = max(lay.nodes[n].y + dims[n][1] for n in placed) + 80
         else:
             x0, y0 = 300, 120
+        there = [Box(lay.nodes[n].x, lay.nodes[n].y, *dims[n]) for n in placed]
         layers = layer_order(res, new)
         ncols = max(layers.values()) + 1
         col_w = [max((dims[n][0] for n in new if layers[n] == c), default=0) for c in range(ncols)]
@@ -220,6 +235,7 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
                 y = (wy if wy is not None else (cursor if cursor is not None else y0))
                 if cursor is not None:
                     y = max(y, cursor)
+                y = _clear(_snap(x), _snap(y), dims[n], there, rules.row_gap)
                 lay.nodes[n] = XY(x=_snap(x), y=_snap(y))
                 cursor = _snap(y) + dims[n][1] + rules.row_gap
     for n in d.nodes:
@@ -360,8 +376,9 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     return lay, geo
 
 
-def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
-    """Build the .drawio text. Also returns the layout with auto-placed entries."""
+def export_drawio(res: Resolved, layout: Layout, old: str = "") -> tuple[str, Layout]:
+    """Build the .drawio text. Also returns the layout with auto-placed entries. `old`: the
+    diagram as it was; its routes stay where they still fit."""
     d = res.design
     lay, geo = auto_layout(res, layout)
     labelled = label_sinks(res, lay)
@@ -425,23 +442,14 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
                    style, "1", box, edits="name")
 
     # -- wires -----------------------------------------------------------------
-    routes = route_wires(res, lay, geo)
+    ends_of: dict[str, tuple[str, str]] = {}
+    for sink, src in res.sinks.items():
+        ends_of[sink] = _end_cells(sink, src, labelled)
+    routes = route_wires(res, lay, geo, earlier_routes(old, lay.rules, ends_of))
     nets: dict[str, list[tuple[str, list[Point]]]] = {}
     colors: dict[str, str | None] = {}
     for sink, src in res.sinks.items():
-        r = src.ref
-        if sink in geo.labels and not labelled[sink][1]:
-            source = f"label:{sink}"
-        elif isinstance(r, Const):
-            source = f"const:{sink}"
-        elif isinstance(r, PinRef):
-            source = f"pin:{r.key}"
-        else:
-            assert isinstance(r, PortRef)
-            source = f"port:{r.port}"
-        target = f"pin:{sink}" if "." in sink else f"port:{sink}"
-        if sink in geo.labels and labelled[sink][1]:
-            target = f"label:{sink}"
+        source, target = ends_of[sink]
         style = STYLE["wire"]
         if res.sink_type(sink).iface is not None:
             style = merge_style(style, STYLE["wire_if"])
@@ -484,6 +492,42 @@ def export_drawio(res: Resolved, layout: Layout) -> tuple[str, Layout]:
 def select_room(text: str) -> float:
     """How much of a wire a text takes, with the arrow head."""
     return 18 + len(text) * 6.5 if text else 0
+
+
+def _end_cells(sink: str, src: Source, labelled: dict[str, tuple[str, bool]]) -> tuple[str, str]:
+    """The cells that a wire is between."""
+    r = src.ref
+    if sink in labelled and not labelled[sink][1]:
+        source = f"label:{sink}"
+    elif isinstance(r, Const):
+        source = f"const:{sink}"
+    else:
+        source = f"pin:{r.key}" if isinstance(r, PinRef) else f"port:{r.port}"
+    target = f"pin:{sink}" if "." in sink else f"port:{sink}"
+    return source, f"label:{sink}" if sink in labelled and labelled[sink][1] else target
+
+
+def earlier_routes(text: str, rules: LayoutRules, ends: dict[str, tuple[str, str]]) -> dict[str, list[Point]]:
+    """The automatic routes of a diagram: sink -> bends, for the wires that are between the
+    same shapes now. None if it was drawn by other rules."""
+    out: dict[str, list[Point]] = {}
+    try:
+        pages = read_pages(text) if text else []
+        cells = read_cells(page_model(pages[0])) if pages else []
+    except (ET.ParseError, ValueError):
+        return out
+    by_id = {c.id: c for c in cells}
+    design = by_id.get("grtl:design")
+    said = rule_attrs(rules)
+    if design is None or any(design.attrs.get(f"rule_{k}") != said[f"rule_{k}"] for k in ("bend_cost", "cross_cost")):
+        return out
+    for sink, (source, target) in ends.items():
+        c = by_id.get(f"wire:{sink}")
+        if c is None or (c.source, c.target) != (source, target):
+            continue
+        if not c.points or c.style.get(ROUTE_TAG) == route_tag(c.points):
+            out[sink] = c.points
+    return out
 
 
 def add_select(root: ET.Element, wire: str, text: str, path: Sequence[Point]) -> None:
@@ -574,7 +618,8 @@ def wire_ends(res: Resolved, geo: Geometry, sink: str) -> tuple[Point, Point] | 
     return mid(sb, True), mid(db, False)
 
 
-def route_wires(res: Resolved, lay: Layout, geo: Geometry) -> dict[str, list[Point]]:
+def route_wires(res: Resolved, lay: Layout, geo: Geometry,
+                earlier: dict[str, list[Point]] | None = None) -> dict[str, list[Point]]:
     """Automatic bends for every wire that has none drawn by hand."""
     def grow(b: Box, m: float) -> Box:
         return Box(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m)
@@ -599,7 +644,7 @@ def route_wires(res: Resolved, lay: Layout, geo: Geometry) -> dict[str, list[Poi
     # reads worse than crossing a wire.
     ports = list(geo.ports.values())
     xlim = (min(b.x for b in ports), max(b.right for b in ports)) if ports else None
-    return route_all(obstacles, wires, fixed, lay.rules.bend_cost, lay.rules.cross_cost, xlim)
+    return route_all(obstacles, wires, fixed, lay.rules.bend_cost, lay.rules.cross_cost, xlim, earlier)
 
 
 def label_sinks(res: Resolved, lay: Layout) -> dict[str, tuple[str, bool]]:

@@ -248,6 +248,55 @@ class Router:
         for p, mask in self.paths.pop(w.key, []):
             self._mark(w.net, p, mask, -1)
 
+    def adopt(self, w: Wire, points: list[Point]) -> bool:
+        """Take over a route from an earlier drawing, if it is still one: from pin to pin,
+        clear of the shapes, and not along (or turning on) another net's wire."""
+        s, g = self._index(*w.src_stub), self._index(*w.dst_stub)
+        states = self._along([w.src, *points, w.dst], s, g) if s is not None and g is not None else None
+        if not states:
+            return False
+        marks: list[tuple[int, int]] = []
+        for k, (p, d) in enumerate(states):
+            mask = _ORI[d] | _ORI[states[k + 1][1] if k + 1 < len(states) else 0]
+            if self.blocked[p] and p not in (s, g):
+                return False
+            for net, (uh, uv) in self.occ.get(p, {}).items():
+                if net != w.net and (mask == H | V or (uh and mask == H) or (uv and mask == V)):
+                    return False
+            marks.append((p, mask))
+        for p, mask in marks:
+            self._mark(w.net, p, mask)
+        self.paths[w.key] = marks
+        return True
+
+    def _along(self, path: list[Point], s: int, g: int) -> list[tuple[int, int]] | None:
+        """The grid points of a path between two of them, each with the direction that the
+        path comes from. None if the path does not go that way, or not along the grid."""
+        out: list[tuple[int, int]] = []
+        for k, ((xa, ya), (xb, yb)) in enumerate(zip(path, path[1:])):
+            if (xa == xb) == (ya == yb):
+                return None
+            d = (0 if xb > xa else 1) if ya == yb else (2 if yb > ya else 3)
+            if k in (0, len(path) - 2) and d != 0:
+                return None  # out of the driver and into the sink from the left
+            if d < 2:
+                j = bisect.bisect_left(self.ys, ya)
+                if j == len(self.ys) or self.ys[j] != ya:
+                    return None
+                a, b = bisect.bisect_left(self.xs, min(xa, xb)), bisect.bisect_right(self.xs, max(xa, xb))
+                run = [j * self.nx + i for i in range(a, b)]
+            else:
+                i = bisect.bisect_left(self.xs, xa)
+                if i == self.nx or self.xs[i] != xa:
+                    return None
+                a, b = bisect.bisect_left(self.ys, min(ya, yb)), bisect.bisect_right(self.ys, max(ya, yb))
+                run = [j * self.nx + i for j in range(a, b)]
+            out += [(p, d) for p in (run if d in (0, 2) else reversed(run)) if not out or p != out[-1][0]]
+        pts = [p for p, _ in out]
+        if s not in pts or g not in pts:
+            return None
+        return out[pts.index(s):len(pts) - pts[::-1].index(g)]
+
     def route(self, w: Wire) -> list[Point] | None:
         """Bend points of the wire (without its two ends), or None if no route."""
         s = self._index(*w.src_stub)
@@ -288,14 +337,18 @@ def _corners(pts: list[Point]) -> list[Point]:
 def route_all(obstacles: list[Box], wires: list[Wire],
               fixed: list[tuple[str, list[Point]]] | None = None,
               bend: float = BEND, cross: float = CROSS,
-              xlim: tuple[float, float] | None = None) -> dict[str, list[Point]]:
+              xlim: tuple[float, float] | None = None,
+              earlier: dict[str, list[Point]] | None = None) -> dict[str, list[Point]]:
     """Route wires (see module doc). `fixed`: (net, polyline) of wires drawn by hand;
-    `xlim`: wires stay within these x coordinates."""
+    `xlim`: wires stay within these x coordinates; `earlier`: routes of an earlier
+    drawing, which stay wherever they still fit."""
     r = Router(obstacles, wires, bend, cross, xlim)
     for net, pts in fixed or []:
         r.occupy_polyline(net, pts)
     order = sorted(wires, key=lambda w: (abs(w.src[0] - w.dst[0]) + abs(w.src[1] - w.dst[1]), w.key))
-    out: dict[str, list[Point]] = {}
+    old = earlier or {}
+    out = {w.key: old[w.key] for w in order if w.key in old and r.adopt(w, old[w.key])}
+    order = [w for w in order if w.key not in out]
     for n in range(PASSES):
         for w in order:
             if n:
