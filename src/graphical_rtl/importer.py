@@ -64,7 +64,7 @@ class ImportFailed(Exception):
 class Imported:
     design: Design
     layout: Layout
-    # Validation result of the imported design (for callers that need it).
+    # What is drawn ("node:u_x", "pin:u_x.a", "port:clk", "wire:u_x.a") -> its cells.
     cells: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
     # Export stamp on the title box: the YAML version the diagram was made from.
     stamp: str | None = None
@@ -110,8 +110,8 @@ def _describe(c: Cell | None) -> str:
     return c.style.get("operation") or c.style.get("shape", "").rpartition(".")[2]
 
 
-def load_library(base_dir: Path, filelist: str, symbols: str = "") -> SvLibrary:
-    return SvLibrary.load(base_dir, filelist, load_symbols(base_dir, symbols))
+def _params(c: Cell) -> dict[str, int | str]:
+    return {k[6:]: canon_param_value(v.strip()) for k, v in c.attrs.items() if k.startswith("param_") and v.strip()}
 
 
 @dataclass
@@ -142,9 +142,7 @@ def _read_stubs(cells: list[Cell], bad: Callable[..., None]) -> _Stubs:
             out.pins[p.id] = name
             ports.setdefault(name, decl)
         out.by_cell[c.id] = ports
-        params = {k[6:]: canon_param_value(v.strip()) for k, v in c.attrs.items()
-                  if k.startswith("param_") and v.strip()}
-        out.by_module.setdefault(plain(c.attrs.get("module", "")), (ports, params))
+        out.by_module.setdefault(plain(c.module), (ports, _params(c)))
     return out
 
 
@@ -242,6 +240,13 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         ids = ", ".join(c for c in cells if c)
         errors.append(f"{msg}  [cell: {ids}]" if ids else msg)
 
+    ends: dict[str, _End] = {}  # cell id -> what a wire attached to it means
+
+    def unusable(c: Cell, msg: str, *cells: str) -> None:
+        """A part with a problem; nothing more is said about the wires to it."""
+        bad(msg, *cells, c.id)
+        ends[c.id] = _End("other", cell=c.id)
+
     try:
         pages = read_pages(text)
         if not pages:
@@ -292,18 +297,16 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     if not top:
         raise ImportFailed([f"design shape needs a 'top' attribute  [cell: {dc.id}]"])
     parameters: dict[str, int] = {}
-    for k, v in dc.attrs.items():
-        if k.startswith("param_") and v.strip():
-            pv = canon_param_value(v)
-            if not isinstance(pv, int):
-                bad(f"top parameter {k[6:]}: '{v}' is not an integer", dc.id)
-                continue
-            parameters[k[6:]] = pv
+    for k, v in _params(dc).items():
+        if isinstance(v, int):
+            parameters[k] = v
+        else:
+            bad(f"top parameter {k}: '{v}' is not an integer", dc.id)
     rules = _read_rules(dc, bad)
     sv_style = _read_sv(dc, bad)
     if lib is None:
         try:
-            lib = load_library(base_dir, filelist, symbols)
+            lib = SvLibrary.load(base_dir, filelist, load_symbols(base_dir, symbols))
         except SvError as e:
             raise ImportFailed([str(e)]) from e
     stubs = _read_stubs(cells, bad)
@@ -318,9 +321,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         if c.grtl not in NODE_KINDS:
             continue
         inst = plain(c.attrs.get("instance", ""))
-        module = c.attrs.get("module", "").strip()
-        if c.grtl == "stub":
-            module = plain(module)
+        module = plain(c.module) if c.grtl == "stub" else c.module
         if not inst or not (module or c.grtl == "concat"):
             bad(f"{c.grtl} shape without 'instance' or 'module' attribute", c.id)
             continue
@@ -334,12 +335,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         node_cell[inst] = c.id
         inst_of_cell[c.id] = inst
-        params = {
-            k[6:]: canon_param_value(v.strip())
-            for k, v in c.attrs.items()
-            if k.startswith("param_") and v.strip()
-        }
-        node_raw[inst] = (c.grtl, module, params, split_list(c.attrs.get("unused", "")))
+        node_raw[inst] = (c.grtl, module, _params(c), split_list(c.attrs.get("unused", "")))
 
     concat_pins: dict[str, str] = {}  # pin cell -> in1, in2, ... (from the top)
     concat_size: dict[str, int] = {}
@@ -356,7 +352,6 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
                     pins[i - 1].id, p.id)
 
     pin_cell: dict[str, str] = {}  # "inst.port" -> cell id
-    ends: dict[str, _End] = {}  # cell id -> what a wire attached to it means
     for c in cells:
         if c.grtl != "pin":
             continue
@@ -394,8 +389,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         pi = m.port(port)
         if pi is None:
-            bad(f"{key}: module '{module}' has no port '{port}' (stale pin?)", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, f"{key}: module '{module}' has no port '{port}' (stale pin?)")
             continue
         ends[c.id] = _End("pin", key, pi.direction, c.id)
 
@@ -418,16 +412,13 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         name = plain(c.attrs.get("name", ""))
         direction = c.attrs.get("dir", "").strip()
         if not name:
-            bad("port shape without 'name' attribute", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, "port shape without 'name' attribute")
             continue
         if direction not in ("input", "output"):
-            bad(f"port '{name}': dir must be input or output (got '{direction}')", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, f"port '{name}': dir must be input or output (got '{direction}')")
             continue
         if name in port_cell:
-            bad(f"port '{name}' appears twice (double click one to rename it)", port_cell[name], c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, f"port '{name}' appears twice (double click one to rename it)", port_cell[name])
             continue
         port_cell[name] = c.id
         port_raw[name] = (direction, c.attrs.get("type", "").strip() or None)
@@ -439,8 +430,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         value = plain(c.attrs.get("value", ""))
         if parse_const(value) is None:
-            bad(f"constant '{value}': expected a sized literal (8'hFF), '0, '1 or pkg::NAME", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, f"constant '{value}': expected a sized literal (8'hFF), '0, '1 or pkg::NAME")
             continue
         const_cells.append(c)
         ends[c.id] = _End("const", value, cell=c.id)
@@ -452,14 +442,12 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             continue
         name = plain(c.attrs.get("name", ""))
         if not name:
-            bad("net label without 'name' attribute", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, "net label without 'name' attribute")
             continue
         try:
             name, select = split_select(name)
         except ValueError as e:
-            bad(f"net label '{name}': {e}", c.id)
-            ends[c.id] = _End("other", cell=c.id)
+            unusable(c, f"net label '{name}': {e}")
             continue
         const_cells.append(c)
         # A label naming an output port stands for that port as a sink.
@@ -495,12 +483,9 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     # sink -> [(edge, driver, invert, sink end)]
     wires: dict[str, list[tuple[Cell, _End, bool, _End]]] = {}
     const_uses: dict[str, list[str]] = {c.id: [] for c in const_cells}
-    wire_ids: set[str] = set()
     joints = {c.id for c in cells if c.vertex and c.grtl is None and c.style.get("shape") == "waypoint"}
     joined = _join(cells, joints, ends, bad, blamed)
-    for c in cells:
-        if c.id in joined.used:  # a junction that is wired, or one of its wires
-            wire_ids.add(c.id)
+    wire_ids = set(joined.used)
     for e, driver, invert, sink in joined.wires:
         wires.setdefault(sink.name, []).append((e, driver, invert, sink))
         if sink.kind == "label":
@@ -508,6 +493,19 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     for cid, es in joined.driven.items():
         if cid in const_uses:
             const_uses[cid] += es
+    def problem_of(end: _End) -> str:
+        """Why a wire cannot end there."""
+        if end.kind == "deco":
+            return standard_hint(by_id.get(end.cell)) or "wire connects to a shape without grtl attributes"
+        if end.direction == "inout":
+            return f"{end.name}: inout ports are not supported"
+        return {
+            "float": "floating wire: one end is not attached to a pin/port/constant",
+            "block": f"wire is attached to the body of '{end.name}', not to a pin",
+            "tray": "wire is attached to a part in the parts tray: copy the part out first (Cmd/Ctrl + drag)",
+            "stale": f"{end.name}: the module has no such port any more: delete the wire, or move it to another pin",
+        }.get(end.kind, "")
+
     for e in cells:
         if not e.edge or e.id in joined.used:
             continue
@@ -527,30 +525,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
         if "other" in (s.kind, t.kind):
             blamed.update((s.cell, t.cell))
             continue
-        problems = False
-        for end in (s, t):
-            if end.kind == "float":
-                bad("floating wire: one end is not attached to a pin/port/constant", e.id)
-                problems = True
-            elif end.kind == "deco":
-                bad(standard_hint(by_id.get(end.cell)) or "wire connects to a shape without grtl attributes",
-                    e.id, end.cell)
-                problems = True
-            elif end.kind == "block":
-                bad(f"wire is attached to the body of '{end.name}', not to a pin", e.id, end.cell)
-                problems = True
-            elif end.kind == "tray":
-                bad("wire is attached to a part in the parts tray: copy the part out first "
-                    "(Cmd/Ctrl + drag)", e.id, end.cell)
-                problems = True
-            elif end.kind == "stale":
-                bad(f"{end.name}: the module has no such port any more: delete the wire, or move it "
-                    "to another pin", e.id, end.cell)
-                problems = True
-            elif end.direction == "inout":
-                bad(f"{end.name}: inout ports are not supported", e.id)
-                problems = True
-        if problems:
+        wrong = [(end, msg) for end in (s, t) if (msg := problem_of(end))]
+        for end, msg in wrong:
+            bad(msg, e.id, "" if end.kind == "pin" else end.cell)
+        if wrong:
             blamed.update((s.cell, t.cell))
             continue
         if s.is_driver and t.is_sink:
@@ -752,13 +730,7 @@ def _read_rules(dc: Cell, bad: Callable[..., None]) -> LayoutRules:
             data[k] = {pat.strip(): color.strip() for pat, eq, color in pairs if eq}
         else:
             data[k] = v.strip()
-    try:
-        return LayoutRules.model_validate(data)
-    except ValidationError as e:
-        for err in e.errors():
-            field_name = str(err["loc"][0]) if err["loc"] else "?"
-            bad(f"rule_{field_name}: {err['msg']}", dc.id)
-        return LayoutRules()
+    return _validated(LayoutRules, data, "rule", dc, bad)
 
 
 def _read_sv(dc: Cell, bad: Callable[..., None]) -> SvStyle:
@@ -769,13 +741,17 @@ def _read_sv(dc: Cell, bad: Callable[..., None]) -> SvStyle:
         if v is None:
             continue
         if k == "header":
-            data[k] = [line for line in v.split("\n")] if v else []
+            data[k] = v.split("\n") if v else []
         elif v.strip():
             data[k] = v.strip()
+    return _validated(SvStyle, data, "sv", dc, bad)
+
+
+def _validated[T: (LayoutRules, SvStyle)](model: type[T], data: dict[str, object], prefix: str, dc: Cell,
+                                          bad: Callable[..., None]) -> T:
     try:
-        return SvStyle.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as e:
         for err in e.errors():
-            field_name = str(err["loc"][0]) if err["loc"] else "?"
-            bad(f"sv_{field_name}: {err['msg']}", dc.id)
-        return SvStyle()
+            bad(f"{prefix}_{err['loc'][0] if err['loc'] else '?'}: {err['msg']}", dc.id)
+        return model()

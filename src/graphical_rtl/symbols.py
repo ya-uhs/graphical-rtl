@@ -12,9 +12,10 @@ import hashlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .drawio import PIN, Box, Cell, new_model, node_size, page_model, read_cells, read_pages, to_text
+from .drawio import PIN, Box, Cell, new_model, page_model, read_cells, read_pages, style_text, to_text, unpack
 from .export import add_node
 from .gates import Symbol, default_instance
+from .library import module_size
 from .schema import NODE_KINDS
 from .svlib import SvError, SvLibrary
 
@@ -47,7 +48,7 @@ def read_drawings(text: str) -> tuple[dict[str, Symbol], set[str]]:
     for page in read_pages(text):
         cells = read_cells(page_model(page))
         for c in cells:
-            module = c.attrs.get("module", "").strip()
+            module = c.module
             if c.grtl not in NODE_KINDS or not module:
                 continue
             if module in out:
@@ -77,10 +78,7 @@ def mark_untouched(text: str, modules: set[str]) -> str:
     """Note on these drawings what they look like now, as made by us."""
     root = ET.fromstring(text)
     for page in root.findall("diagram"):
-        if page.find("mxGraphModel") is None:
-            model = page_model(page)
-            page.text = None
-            page.append(model)
+        unpack(page)
     drawn, _ = read_drawings(to_text(root))
     for e in root.iter("object"):
         module = e.get("module", "").strip()
@@ -118,7 +116,7 @@ def _symbol(c: Cell, inside: list[Cell], module: str, problems: list[str]) -> Sy
             hidden.add(port)
     if len(problems) > n:
         return None
-    style = "".join(f"{k}={v};" if v else f"{k};" for k, v in c.style.items() if k not in _BEHAVIOUR)
+    style = style_text({k: v for k, v in c.style.items() if k not in _BEHAVIOUR})
     below = 20 if c.style.get("verticalLabelPosition") == "bottom" else 0
     return Symbol(style, w, h, tuple(rows.items()), c.label or "%instance%", frozenset(hidden), below)
 
@@ -133,16 +131,12 @@ def write_symbols(old: str | None, lib: SvLibrary, modules: list[str], logic: se
     else:
         mxfile = ET.fromstring(old)
         page = mxfile.find("diagram")
-        model = page_model(page) if page is not None else None
-        found = model.find("root") if model is not None else None
-        if page is None or model is None or found is None:
+        found = unpack(page).find("root") if page is not None else None
+        if found is None:
             raise SvError("the symbols file has no page")
         root = found
-        if page.find("mxGraphModel") is None:  # was compressed
-            page.text = None
-            page.append(model)
     cells = [c for p in mxfile.findall("diagram") for c in read_cells(page_model(p))]
-    have = {c.attrs.get("module", "").strip() for c in cells if c.grtl in NODE_KINDS}
+    have = {c.module for c in cells if c.grtl in NODE_KINDS}
     ids = {c.id for c in cells}
     top = max((c.box.y + c.box.h for c in cells if c.box is not None and c.parent == "1"), default=0.0)
     x, y, row = 40.0, top + 40, 0.0
@@ -152,8 +146,7 @@ def write_symbols(old: str | None, lib: SvLibrary, modules: list[str], logic: se
         if m is None or name in have:
             continue
         kind, inst, s = "logic" if name in logic else "block", default_instance(name), m.symbol
-        w, h = (s.w, s.h) if s is not None else node_size(
-            kind, inst, name, [p.name for p in m.inputs], [p.name for p in m.outputs])
+        w, h = module_size(m, kind)
         if x > 40 and x + w > 1000:
             x, y, row = 40.0, y + row + 40, 0.0
         tmp = ET.Element("root")

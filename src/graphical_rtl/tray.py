@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import xml.etree.ElementTree as ET
 
-from .drawio import Cell, add_object, Box, fmt
+from .drawio import Cell, add_object, Box, fmt, mx_of
 from .library import Part
 
 TRAY_ID = "grtl:tray"
@@ -59,7 +59,7 @@ def _put(root: ET.Element, part: Part, prefix: str, x: float, y: float) -> None:
         c = ET.fromstring(ET.tostring(e))
         ids[c.get("id", "")] = f"{prefix}:{len(ids)}"
         c.set("id", ids[c.get("id", "")])
-        mx = c if c.tag == "mxCell" else c.find("mxCell")
+        mx = mx_of(c)
         g = mx.find("mxGeometry") if mx is not None else None
         assert mx is not None and g is not None
         if mx.get("parent") in ids:

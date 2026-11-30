@@ -61,11 +61,9 @@ def stubs_of(design: Design) -> tuple[dict[str, Stub], list[tuple[str, str]]]:
             continue
         if s.ports != n.ports:
             differ = sorted(k for k in {*s.ports, *n.ports} if s.ports.get(k) != n.ports.get(k))
-            problems.append((inst, f"the ports of the stub '{n.module}' differ from those of {first[n.module]}"
-                                   + (f": {', '.join(differ)}" if differ else " (their order)")))
+            problems.append((inst, f"the ports of the stub '{n.module}' differ from those of {first[n.module]}: "
+                                   + ", ".join(differ)))
         s.params.update({k: v for k, v in n.params.items() if k not in s.params})
-    # The same ports in another order are the same module.
-    problems = [(i, m) for i, m in problems if not m.endswith("(their order)")]
     return out, problems
 
 

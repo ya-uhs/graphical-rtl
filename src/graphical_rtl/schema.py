@@ -32,8 +32,9 @@ can be added without changing existing files.
 
 from __future__ import annotations
 
+import fnmatch
 import re
-from collections.abc import Container, Mapping
+from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -363,6 +364,10 @@ def parse_source(text: str, ports: Container[str] = ()) -> Source:
     if pin is None or name in ports:
         return Source(PortRef(name), inv, rest)
     return Source(PinRef(name, pin.group(1)), inv, rest[pin.end():])
+
+
+def matches(name: str, patterns: Iterable[str]) -> bool:
+    return any(fnmatch.fnmatchcase(name, p) for p in patterns)
 
 
 def sink_of(inst: str | None, port: str) -> str:

@@ -6,7 +6,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from .check import Resolved, width_expr
-from .drawio import PIN, PITCH, STYLE, Box, Cell, add_object, fmt, merge_style, page_model, read_cells, read_pages
+from .drawio import PIN, PITCH, STYLE, Box, Cell, add_object, first_model, fmt, merge_style, read_cells, to_text
 from .gates import Symbol
 from .schema import CONCAT_OUT
 
@@ -64,11 +64,8 @@ def mark_bits(text: str, res: Resolved) -> str:
     """The diagram with the bits written on the inputs of its concats (which are put on
     the left edge)."""
     root = ET.fromstring(text)
-    pages = [root] if root.tag == "mxGraphModel" else read_pages(text) and list(root.findall("diagram"))
-    if not pages:
-        return text
-    model = root if root.tag == "mxGraphModel" else page_model(pages[0])
-    cells = read_cells(model)
+    model = first_model(root)
+    cells = read_cells(model) if model is not None else []
     changed = False
     for c in cells:
         name = c.attrs.get("instance", "").strip()
@@ -86,10 +83,4 @@ def mark_bits(text: str, res: Resolved) -> str:
             if pin.elem.get("placeholder") is not None:  # (a pin made for a stub)
                 del pin.elem.attrib["placeholder"]
                 changed = True
-    if not changed:
-        return text
-    if root is not model and pages[0].find("mxGraphModel") is None:  # was compressed
-        pages[0].text = None
-        pages[0].append(model)
-    ET.indent(root, space="  ")
-    return ET.tostring(root, encoding="unicode") + "\n"
+    return to_text(root) if changed else text

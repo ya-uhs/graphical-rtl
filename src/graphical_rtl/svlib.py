@@ -185,11 +185,13 @@ def _port_info(p: ast.PortSymbol | ast.InterfacePortSymbol,
                ifaces: dict[str, InterfaceInfo]) -> PortInfo:
     if isinstance(p, ast.InterfacePortSymbol):
         return _iface_port_info(p, ifaces)
-    t = p.type
+    info = _of_type(p.name, _DIRS.get(p.direction, "inout"), p.type)
+    return replace(info, declared=_declared(p, info.unpacked))
+
+
+def _of_type(name: str, direction: Direction, t: ast.Type) -> PortInfo:
     tname, unpacked, is_enum = _type_info(t)
-    width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
-    return PortInfo(p.name, _DIRS.get(p.direction, "inout"), tname, width, unpacked, is_enum,
-                    declared=_declared(p, unpacked))
+    return PortInfo(name, direction, tname, t.bitstreamWidth if t.isUnpackedArray else t.bitWidth, unpacked, is_enum)
 
 
 def _declared(p: ast.PortSymbol, unpacked: str) -> str:
@@ -381,14 +383,13 @@ class SvLibrary:
 
     @staticmethod
     def _probe_instances(comp: ast.Compilation) -> dict[str, ast.InstanceSymbol]:
-        out: dict[str, ast.InstanceSymbol] = {}
-        for top in top_instances(comp):
-            if top.name != PROBE:
-                continue
-            for m in members(top):
-                if isinstance(m, ast.InstanceSymbol):
-                    out[m.name] = m
-        return out
+        return {m.name: m for top in top_instances(comp) if top.name == PROBE
+                for m in members(top) if isinstance(m, ast.InstanceSymbol)}
+
+    @staticmethod
+    def _probe_variables(comp: ast.Compilation) -> dict[str, ast.VariableSymbol]:
+        return {m.name: m for top in top_instances(comp) if top.name == PROBE
+                for m in members(top) if isinstance(m, ast.VariableSymbol)}
 
     def library_errors(self) -> list[str]:
         comp = self._compile("", "")
@@ -406,12 +407,10 @@ class SvLibrary:
             inames = sorted(d.name for d in defs if d.definitionKind == ast.DefinitionKind.Interface)
             lines = [f"module {PROBE};"]
             line_of: dict[int, str] = {}
-            for i, n in enumerate(names):
-                lines.append(f"  {n} u{i} ();")
-                line_of[len(lines)] = n
-            for i, n in enumerate(inames):
-                lines.append(f"  {n} i{i} ();")
-                line_of[len(lines)] = n
+            for prefix, of_kind in (("u", names), ("i", inames)):
+                for i, n in enumerate(of_kind):
+                    lines.append(f"  {n} {prefix}{i} ();")
+                    line_of[len(lines)] = n
             lines.append("endmodule")
             comp = self._compile("\n".join(lines) + "\n", "<grtl-modules>")
             for _f, ln, err, msg in self._diags(comp, "<grtl-modules>", probe=True):
@@ -500,25 +499,14 @@ class SvLibrary:
                 res.errors.append((f"node:{name}", str(e)))
             res.params[name] = _param_values(inst)
             res.written[name] = _written(inst, instances[name].params, res.ports.get(name, []))
-        if type_vars:
-            for top in top_instances(comp):
-                if top.name != PROBE:
-                    continue
-                vars_ = {m.name: m for m in members(top) if isinstance(m, ast.VariableSymbol)}
-                for key, var in type_vars.items():
-                    v = vars_.get(var)
-                    if v is None:
-                        continue
-                    t = v.type
-                    if t.isError:
-                        continue
-                    try:
-                        tname, unpacked, is_enum = _type_info(t)
-                    except SvError as e:
-                        res.errors.append((key, str(e)))
-                        continue
-                    width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
-                    res.types[key] = PortInfo(var, "inout", tname, width, unpacked, is_enum)
+        vars_ = self._probe_variables(comp)
+        for key, var in type_vars.items():
+            if var not in vars_ or vars_[var].type.isError:
+                continue
+            try:
+                res.types[key] = _of_type(var, "inout", vars_[var].type)
+            except SvError as e:
+                res.errors.append((key, str(e)))
         return res
 
     def measure(self, top_params: dict[str, int], signals: dict[str, PortInfo]) -> dict[str, PortInfo]:
@@ -546,23 +534,20 @@ class SvLibrary:
             if ln in line_of:  # also what is only a warning in SV (bits that are not there)
                 errors.setdefault(line_of[ln], msg)
         types: dict[str, PortInfo] = {}
-        vars_ = {m.name: m for top in top_instances(comp) if top.name == PROBE
-                 for m in members(top) if isinstance(m, ast.VariableSymbol)}
+        vars_ = self._probe_variables(comp)
         for i, (key, (_sig, sel)) in enumerate(selects.items()):
             var = vars_.get(f"__grtl_s{i}")
             if key in errors or var is None:
                 errors.setdefault(key, "not a part of the signal")
                 continue
-            t = var.type
             try:
-                tname, unpacked, is_enum = _type_info(t)
+                t = _of_type(key, "inout", var.type)
             except SvError as e:
                 errors[key] = str(e)
                 continue
-            width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
-            if sel.endswith("]") and re.fullmatch(r"logic \[\d+:\d+\]", tname):
-                tname = f"logic [{width - 1}:0]"  # not "logic [9:2]"
-            types[key] = PortInfo(key, "inout", tname, width, unpacked, is_enum)
+            if sel.endswith("]") and re.fullmatch(r"logic \[\d+:\d+\]", t.type):
+                t = replace(t, type=f"logic [{t.width - 1}:0]")  # not "logic [9:2]"
+            types[key] = t
         return types, errors
 
     # -- checking generated code ---------------------------------------------
@@ -592,11 +577,7 @@ def _ports(inst: ast.InstanceSymbol) -> list[ast.PortSymbol | ast.InterfacePortS
 
 def _param_values(inst: ast.InstanceSymbol) -> dict[str, str]:
     """Value parameters of an elaborated instance (including localparams)."""
-    out: dict[str, str] = {}
-    for p in parameters(inst):
-        if isinstance(p, ast.ParameterSymbol):
-            out[p.name] = str(p.value)
-    return out
+    return {p.name: str(p.value) for p in parameters(inst) if isinstance(p, ast.ParameterSymbol)}
 
 
 def _written(inst: ast.InstanceSymbol, params: dict[str, str], ports: list[PortInfo]) -> dict[str, str]:
@@ -628,23 +609,17 @@ def _interface_info(inst: ast.InstanceSymbol) -> InterfaceInfo:
     modports: dict[str, list[tuple[str, Direction, int]]] = {}
     for m in members(inst):
         if isinstance(m, ast.ModportSymbol):
-            ports: list[tuple[str, Direction, int]] = []
             mp: Any = m
-            for x in cast(Iterable[ast.Symbol], mp):
-                if isinstance(x, ast.ModportPortSymbol):
-                    t = x.type
-                    ports.append((x.name, _DIRS.get(x.direction, "inout"), t.bitWidth))
-            modports[m.name] = ports
+            modports[m.name] = [(x.name, _DIRS.get(x.direction, "inout"), x.type.bitWidth)
+                                for x in cast(Iterable[ast.Symbol], mp) if isinstance(x, ast.ModportPortSymbol)]
     return InterfaceInfo(inst.definition.name, _params(inst), modports)
 
 
 def _params(inst: ast.InstanceSymbol) -> list[ParamInfo]:
     out: list[ParamInfo] = []
     for p in parameters(inst):
-        if isinstance(p, ast.ParameterSymbol):
-            if not p.isLocalParam:
-                out.append(ParamInfo(p.name, False, str(p.value)))
-        elif isinstance(p, ast.TypeParameterSymbol):
-            if not p.isLocalParam:
-                out.append(ParamInfo(p.name, True, str(p.targetType.type)))
+        if isinstance(p, ast.ParameterSymbol) and not p.isLocalParam:
+            out.append(ParamInfo(p.name, False, str(p.value)))
+        elif isinstance(p, ast.TypeParameterSymbol) and not p.isLocalParam:
+            out.append(ParamInfo(p.name, True, str(p.targetType.type)))
     return out

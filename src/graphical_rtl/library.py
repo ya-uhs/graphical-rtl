@@ -7,7 +7,6 @@ matching `logic_modules` are drawn as logic nodes.
 
 from __future__ import annotations
 
-import fnmatch
 import html
 import json
 import xml.etree.ElementTree as ET
@@ -35,8 +34,8 @@ from .drawio import (
 )
 from .export import add_node, rule_attrs
 from .gates import GATES, ORDER, default_instance
-from .schema import LayoutRules
-from .svlib import PortInfo, SvLibrary
+from .schema import LayoutRules, matches
+from .svlib import ModuleInfo, PortInfo, SvLibrary
 
 
 @dataclass(frozen=True)
@@ -129,6 +128,12 @@ def inverted_wire() -> Part:
     return Part("inverted wire", model, 80, 10)
 
 
+def module_size(m: ModuleInfo, kind: str) -> tuple[int, int]:
+    if m.symbol is not None:
+        return m.symbol.w, m.symbol.h
+    return node_size(kind, default_instance(m.name), m.name, [p.name for p in m.inputs], [p.name for p in m.outputs])
+
+
 def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
     """One shape per module: the built-in parts, then those of the file list."""
     out: list[Part] = []
@@ -137,17 +142,20 @@ def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
         m = lib.modules.get(name)
         if m is None:
             continue
-        logic = name in lib.builtin or any(fnmatch.fnmatchcase(name, p) for p in logic_modules)
-        kind = "logic" if logic else "block"
-        inst = default_instance(name)
-        s = m.symbol
-        w, h = (s.w, s.h) if s is not None else node_size(
-            kind, inst, name, [p.name for p in m.inputs], [p.name for p in m.outputs])
+        kind = "logic" if name in lib.builtin or matches(name, logic_modules) else "block"
+        inst, s = default_instance(name), m.symbol
+        w, h = module_size(m, kind)
         model, root = new_model()
         add_node(root, kind, inst, name, {}, [p.name for p in m.params], [], m.ports, Box(0, 0, w, h), s)
         out.append(Part(name, model, w, h, s.below if s is not None else 0,
                         "modules" if name not in lib.builtin else "gates" if name in GATES else "registers"))
     return out
+
+
+def library_shape(p: Part) -> dict[str, object]:
+    """A part as it stands in a draw.io library."""
+    return {"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h, "title": p.title,
+            "aspect": "fixed"}
 
 
 def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: str = "") -> str:
@@ -157,13 +165,9 @@ def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: 
                {"grtl": "design", "top": top, "filelist": filelist,
                 "logic_modules": ", ".join(logic_modules), **rule_attrs(LayoutRules())},
                STYLE["design"], "1", Box(0, 0, w, h))
-    parts = [Part("design (top, filelist, param_*)", model, w, h), *generic_parts()]
-
-    parts += [inverted_wire(), *module_parts(lib, logic_modules)]
-
-    entries = [{"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h,
-                "title": p.title, "aspect": "fixed"} for p in parts]
-    body = json.dumps(entries, indent=1)
+    parts = [Part("design (top, filelist, param_*)", model, w, h), *generic_parts(), inverted_wire(),
+             *module_parts(lib, logic_modules)]
+    body = json.dumps([library_shape(p) for p in parts], indent=1)
     return f"<mxlibrary>{html.escape(body, quote=False)}</mxlibrary>\n"
 
 

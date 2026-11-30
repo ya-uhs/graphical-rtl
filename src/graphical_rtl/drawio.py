@@ -66,10 +66,6 @@ def _ceil10(v: float) -> int:
     return int(-(-v // 10) * 10)
 
 
-def snap10(v: float) -> int:
-    return int(round(v / 10.0) * 10)
-
-
 def node_size(kind: str, inst: str, module: str, ins: list[str], outs: list[str]) -> tuple[int, int]:
     n = max(len(ins), len(outs), 1)
     longest_in = max((len(p) for p in ins), default=0)
@@ -176,7 +172,11 @@ def merge_style(*parts: str) -> str:
     d: dict[str, str] = {}
     for p in parts:
         d.update(parse_style(p))
-    return "".join(f"{k}={v};" if v else f"{k};" for k, v in d.items())
+    return style_text(d)
+
+
+def style_text(style: dict[str, str]) -> str:
+    return "".join(f"{k}={v};" if v else f"{k};" for k, v in style.items())
 
 
 INVERT_MARK = "oval"
@@ -238,8 +238,9 @@ def new_model(root_parent: ET.Element | None = None) -> tuple[ET.Element, ET.Ele
         "tooltips": "1", "connect": "1", "arrows": "1", "fold": "1", "page": "0",
         "pageScale": "1", "pageWidth": "1654", "pageHeight": "1169", "math": "0", "shadow": "0",
     }
-    model = (ET.SubElement(root_parent, "mxGraphModel", attrs) if root_parent is not None
-             else ET.Element("mxGraphModel", attrs))
+    model = ET.Element("mxGraphModel", attrs)
+    if root_parent is not None:
+        root_parent.append(model)
     root = ET.SubElement(model, "root")
     ET.SubElement(root, "mxCell", {"id": "0"})
     ET.SubElement(root, "mxCell", {"id": "1", "parent": "0"})
@@ -285,6 +286,10 @@ class Cell:
     def grtl(self) -> str | None:
         return self.attrs.get("grtl")
 
+    @property
+    def module(self) -> str:
+        return self.attrs.get("module", "").strip()
+
 
 _OBJ_TAGS = ("object", "UserObject")
 _KNOWN_OBJ_ATTRS = ("id", "label", "placeholders", "placeholder", "tooltip", "link")
@@ -312,26 +317,45 @@ def page_model(diagram: ET.Element) -> ET.Element:
     return model
 
 
+def unpack(diagram: ET.Element) -> ET.Element:
+    """The model of a page, which is not compressed in it any more."""
+    model = page_model(diagram)
+    if diagram.find("mxGraphModel") is None:
+        diagram.text = None
+        diagram.append(model)
+    return model
+
+
+def first_model(root: ET.Element) -> ET.Element | None:
+    """The model of the first page of a file, to be changed in place."""
+    if root.tag == "mxGraphModel":
+        return root
+    page = root.find("diagram")
+    return unpack(page) if page is not None else None
+
+
+def first_cells(text: str) -> list[Cell]:
+    pages = read_pages(text)
+    return read_cells(page_model(pages[0])) if pages else []
+
+
+def mx_of(elem: ET.Element) -> ET.Element | None:
+    """The <mxCell> of a cell (which may be wrapped in an <object>)."""
+    return elem if elem.tag == "mxCell" else elem.find("mxCell")
+
+
 def read_cells(model: ET.Element) -> list[Cell]:
     root = model.find("root")
     if root is None:
         return []
     cells: list[Cell] = []
     for e in root:
-        if e.tag in _OBJ_TAGS:
-            mx = e.find("mxCell")
-            attrs = {k: v for k, v in e.attrib.items() if k not in _KNOWN_OBJ_ATTRS}
-            label = e.get("label", "")
-            cid = e.get("id", "")
-        elif e.tag == "mxCell":
-            mx = e
-            attrs = {}
-            label = e.get("value", "")
-            cid = e.get("id", "")
-        else:
+        if e.tag not in ("mxCell", *_OBJ_TAGS):
             continue
-        if mx is None:
-            mx = ET.Element("mxCell")
+        wrapped = e.tag != "mxCell"
+        attrs = {k: v for k, v in e.attrib.items() if k not in _KNOWN_OBJ_ATTRS} if wrapped else {}
+        found = mx_of(e)
+        mx = found if found is not None else ET.Element("mxCell")
         g = mx.find("mxGeometry")
         box: Box | None = None
         points: list[tuple[float, float]] = []
@@ -343,7 +367,7 @@ def read_cells(model: ET.Element) -> list[Cell]:
             if arr is not None:
                 points = [(float(p.get("x", 0)), float(p.get("y", 0))) for p in arr.findall("mxPoint")]
         cells.append(Cell(
-            id=cid, elem=e, attrs=attrs, label=label,
+            id=e.get("id", ""), elem=e, attrs=attrs, label=e.get("label" if wrapped else "value", ""),
             style=parse_style(mx.get("style", "")),
             vertex=mx.get("vertex") == "1", edge=mx.get("edge") == "1",
             parent=mx.get("parent"), source=mx.get("source"), target=mx.get("target"),
@@ -360,8 +384,7 @@ def plain(text: str) -> str:
 def read_names(text: str) -> dict[str, str]:
     """Cell id -> "port:<name>" / "node:<instance>" for the ports and blocks of a diagram."""
     out: dict[str, str] = {}
-    pages = read_pages(text)
-    for c in read_cells(page_model(pages[0])) if pages else []:
+    for c in first_cells(text):
         if c.grtl == "port":
             out[c.id] = f"port:{plain(c.attrs.get('name', ''))}"
         elif "instance" in c.attrs:
@@ -376,12 +399,6 @@ def split_list(text: str) -> list[str]:
 def read_stamp(text: str) -> str | None:
     """The export stamp of a .drawio file (None if absent or unreadable)."""
     try:
-        pages = read_pages(text)
-        if not pages:
-            return None
-        for c in read_cells(page_model(pages[0])):
-            if c.grtl == "design":
-                return c.attrs.get(STAMP_ATTR) or None
+        return next((c.attrs.get(STAMP_ATTR) or None for c in first_cells(text) if c.grtl == "design"), None)
     except (ET.ParseError, ValueError):
         return None
-    return None

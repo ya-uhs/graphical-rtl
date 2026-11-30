@@ -8,7 +8,6 @@ draw.io importer can point at the offending shapes.
 from __future__ import annotations
 
 import difflib
-import fnmatch
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
@@ -25,6 +24,7 @@ from .schema import (
     PortRef,
     Source,
     is_ident,
+    matches,
     names_in,
     parse_source,
     parse_stub_port,
@@ -179,12 +179,8 @@ def _source_texts(design: Design) -> list[str]:
             *(s for n in design.nodes.values() for s in n.connect.values())]
 
 
-def param_sv(value: int | str) -> str:
-    return str(value)
-
-
 def logic_module(design: Design, module: str) -> bool:
-    return any(fnmatch.fnmatchcase(module, pat) for pat in design.logic_modules)
+    return matches(module, design.logic_modules)
 
 
 def did_you_mean(name: str, options: Iterable[str], what: str = "", hide: Iterable[str] = ()) -> str:
@@ -279,7 +275,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 err(f"{iname}: module '{m.name}' has no parameter '{pname}'"
                     + did_you_mean(pname, [x.name for x in m.params]), f"node:{iname}")
                 continue
-            text = param_sv(pval)
+            text = str(pval)
             if not pi.is_type and not PARAM_VALUE_RE.fullmatch(text) and (
                     not EXPR_RE.fullmatch(text) or text.count("(") != text.count(")")):
                 err(f"{iname}: parameter {pname}: '{text}' is not a literal, a top parameter or a calculation",
@@ -409,12 +405,11 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     for iname, node in design.nodes.items():
         if iname not in pins:
             continue
-        unused = [] if isinstance(node, ConcatNode) else node.unused
+        unused, module = ([], "") if isinstance(node, ConcatNode) else (node.unused, node.module)
         for u in unused:
-            assert not isinstance(node, ConcatNode)
             pi = pins[iname].get(u)
             if pi is None or pi.direction != "output":
-                err(f"{iname}: unused '{u}' is not an output of '{node.module}'", f"node:{iname}")
+                err(f"{iname}: unused '{u}' is not an output of '{module}'", f"node:{iname}")
             elif f"{iname}.{u}" in fanout:
                 err(f"{iname}.{u} is listed as unused but drives "
                     f"{', '.join(fanout[f'{iname}.{u}'])}", f"pin:{iname}.{u}")
@@ -552,6 +547,11 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if t is not None or port.type or (pname in sinks and isinstance(sinks[pname].ref, Const)):
                 infer(pname, [t] if t is not None else [])  # (else the problem is at its source)
 
+    def end_of(key: str) -> PortInfo | None:
+        """The pin ("u_x.y") or top-level port at an end of a wire."""
+        inst, _, name = key.rpartition(".")
+        return pins.get(inst, {}).get(name) if inst else port_types.get(name)
+
     # -- widths ----------------------------------------------------------------
     for sink, src in sinks.items():
         inst, _, pname = sink.rpartition(".")
@@ -559,10 +559,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if src.invert and (t := type_of(sink)) is not None and t.is_enum:
                 err(f"{sink}: cannot invert {t.full_type}", f"wire:{sink}")
             continue
-        if inst:
-            dst = pins.get(inst, {}).get(pname)
-        else:
-            dst = port_types.get(pname)
+        dst = end_of(sink)
         if dst is None:
             continue
         r = src.ref
@@ -609,13 +606,10 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         for pname, pi in ips.items():
             if pi.iface is None or pi.direction != "output":
                 continue
-            info = ifdefs.get(pi.iface.interface)
-            if info is None:
-                continue
             own = elab.params.get(iname, {})
             given = specs[iname].params if iname in specs else {}
             values: dict[str, str] = {}
-            for p in info.params:
+            for p in ifdefs[pi.iface.interface].params:
                 if p.is_type:
                     continue
                 values[p.name] = own.get(p.name, p.default)
@@ -627,21 +621,13 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                             f"calculates from a top-level parameter: set {p.name} there", f"node:{iname}")
             iface_params[f"{iname}.{pname}"] = values
     for key, sinks_of in fanout.items():
-        if "." in key:
-            inst, _, pname = key.partition(".")
-            drv = pins.get(inst, {}).get(pname)
-            outside = False
-        else:
-            drv = port_types.get(key)
-            outside = True
+        drv = end_of(key)
         if drv is None or drv.iface is None:
             continue
-        ends: list[tuple[str, IfaceRef, bool]] = [(key, drv.iface, outside)]
+        ends: list[tuple[str, IfaceRef, bool]] = [(key, drv.iface, "." not in key)]
         for sk in sinks_of:
-            st = sinks.get(sk)
-            t = (pins.get(sk.rpartition(".")[0], {}).get(sk.rpartition(".")[2])
-                 if "." in sk else port_types.get(sk))
-            if st is None or t is None or t.iface is None or t.iface.interface != drv.iface.interface:
+            t = end_of(sk)
+            if t is None or t.iface is None or t.iface.interface != drv.iface.interface:
                 break
             ends.append((sk, t.iface, "." not in sk))
         else:
@@ -651,29 +637,23 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                     count.setdefault(m, []).append(name + (" (outside)" if out else ""))
             wires = [f"wire:{sk}" for sk in sinks_of]
             for m, who in count.items():
-                if len(who) > 1:
-                    err(f"{key}: {drv.iface.interface}.{m} is driven by {', '.join(who)} "
-                        "(check the modports)", *wires)
-                elif not who:
-                    err(f"{key}: nothing drives {drv.iface.interface}.{m} "
-                        "(check the modports)", *wires)
+                what = f"{drv.iface.interface}.{m}"
+                if len(who) != 1:
+                    err(f"{key}: " + (f"{what} is driven by {', '.join(who)}" if who else f"nothing drives {what}")
+                        + " (check the modports)", *wires)
         # interface parameters must agree with same-named parameters of the sinks
-        params = iface_params.get(key)
-        if params:
-            for sk in sinks_of:
-                if "." not in sk:
-                    continue
-                sinst = sk.rpartition(".")[0]
-                dinst = key.partition(".")[0]
-                for pn, v in params.items():
-                    for e, tried in zip(elabs, tries):
-                        theirs = e.params.get(sinst, {}).get(pn)
-                        ours = e.params.get(dinst, {}).get(pn, v)
-                        if theirs is not None and theirs != ours:
-                            err(f"{sk}: {drv.iface.interface} has {pn}={ours} (from {key}) but "
-                                f"{sinst} has {pn}={theirs}" + ("" if tried is tries[0] else " when "
-                                + ", ".join(f"{a} = {b}" for a, b in tried.items())), f"wire:{sk}")
-                            break
+        dinst = key.partition(".")[0]
+        for sk in sinks_of:
+            sinst = sk.rpartition(".")[0]
+            for pn, v in iface_params.get(key, {}).items():
+                for e, tried in zip(elabs, tries):
+                    theirs = e.params.get(sinst, {}).get(pn)
+                    ours = e.params.get(dinst, {}).get(pn, v)
+                    if theirs is not None and theirs != ours:
+                        err(f"{sk}: {drv.iface.interface} has {pn}={ours} (from {key}) but "
+                            f"{sinst} has {pn}={theirs}" + ("" if tried is tries[0] else " when "
+                            + ", ".join(f"{a} = {b}" for a, b in tried.items())), f"wire:{sk}")
+                        break
 
     # Generated net names (sv.net_name) must not clash with each other or other names.
     nets: dict[str, str] = {}

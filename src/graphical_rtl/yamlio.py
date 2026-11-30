@@ -36,9 +36,17 @@ def _yaml() -> YAML:
 
 def load(path: Path) -> Any:
     try:
-        return _yaml().load(path.read_text())
+        text = path.read_text()
+    except OSError as e:
+        raise YamlError(f"cannot read {path}: {e.strerror}") from e
+    return _load_text(text, str(path))
+
+
+def _load_text(text: str, name: str) -> Any:
+    try:
+        return _yaml().load(text)
     except Exception as e:  # ruamel raises many kinds (duplicate keys, syntax)
-        raise YamlError(f"{path}: {e}{_quote_hint(e)}") from e
+        raise YamlError(f"{name}: {e}{_quote_hint(e)}") from e
 
 
 def _quote_hint(e: Exception) -> str:
@@ -51,18 +59,14 @@ def _quote_hint(e: Exception) -> str:
 
 
 def load_design(path: Path) -> Design:
-    try:
-        text = path.read_text()
-    except OSError as e:
-        raise YamlError(f"cannot read {path}: {e.strerror}") from e
-    return load_design_text(text, str(path))
+    return _design(load(path), str(path))
 
 
 def load_design_text(text: str, name: str) -> Design:
-    try:
-        data = _yaml().load(text)
-    except Exception as e:
-        raise YamlError(f"{name}: {e}{_quote_hint(e)}") from e
+    return _design(_load_text(text, name), name)
+
+
+def _design(data: Any, name: str) -> Design:
     try:
         return Design.model_validate(_plain(data))
     except Exception as e:
@@ -90,33 +94,21 @@ def _plain(v: Any) -> Any:
     return v
 
 
-def _flow_map(d: Mapping[str, Any]) -> CommentedMap:
-    m = CommentedMap(d)
-    m.fa.set_flow_style()
-    return m
-
-
 def _merge(old: Any, new: Any, flow_depth: int | None) -> Any:
     """Return `new`, reusing containers (and their comments) from `old`."""
-    if isinstance(new, Mapping):
+    inner = None if flow_depth is None else flow_depth - 1
+    if isinstance(new, Mapping) and isinstance(old, CommentedMap):
         newm = cast(Mapping[str, Any], new)
-        if isinstance(old, CommentedMap):
-            for k in [k for k in old if k not in newm]:
-                del old[k]
-            for k, v in newm.items():
-                if k in old:
-                    old[k] = _merge(old[k], v, None if flow_depth is None else flow_depth - 1)
-                else:
-                    old[k] = _fresh(v, None if flow_depth is None else flow_depth - 1)
-            return old
-        return _fresh(newm, flow_depth)
-    if isinstance(new, list):
-        newl = cast(list[Any], new)
-        if isinstance(old, CommentedSeq) and len(old) == len(newl):
-            for i, v in enumerate(newl):
-                old[i] = _merge(old[i], v, None if flow_depth is None else flow_depth - 1)
-            return old
-        return _fresh(newl, flow_depth)
+        _drop(old, newm)
+        for k, v in newm.items():
+            old[k] = _merge(old[k], v, inner) if k in old else _fresh(v, inner)
+        return old
+    if isinstance(new, list) and isinstance(old, CommentedSeq) and len(old) == len(cast(list[Any], new)):
+        for i, v in enumerate(cast(list[Any], new)):
+            old[i] = _merge(old[i], v, inner)
+        return old
+    if isinstance(new, Mapping | list):
+        return _fresh(new, flow_depth)
     if old == new and type(old) is type(new):
         return old  # keep quoting style
     if isinstance(new, str) and isinstance(old, str) and str(old) == new:
@@ -124,17 +116,22 @@ def _merge(old: Any, new: Any, flow_depth: int | None) -> Any:
     return new
 
 
+def _drop(old: CommentedMap, new: Mapping[str, Any]) -> None:
+    for k in [k for k in old if k not in new]:
+        del old[k]
+
+
 def _fresh(v: Any, flow_depth: int | None) -> Any:
+    inner = None if flow_depth is None else flow_depth - 1
     if isinstance(v, Mapping):
-        m = cast(Mapping[str, Any], v)
-        items = {k: _fresh(x, None if flow_depth is None else flow_depth - 1) for k, x in m.items()}
-        return _flow_map(items) if flow_depth is not None and flow_depth <= 0 else CommentedMap(items)
-    if isinstance(v, list):
-        seq = CommentedSeq([_fresh(x, None if flow_depth is None else flow_depth - 1) for x in cast(list[Any], v)])
-        if flow_depth is not None and flow_depth <= 0:
-            seq.fa.set_flow_style()
-        return seq
-    return v
+        out = CommentedMap({k: _fresh(x, inner) for k, x in cast(Mapping[str, Any], v).items()})
+    elif isinstance(v, list):
+        out = CommentedSeq([_fresh(x, inner) for x in cast(list[Any], v)])
+    else:
+        return v
+    if flow_depth is not None and flow_depth <= 0:
+        out.fa.set_flow_style()
+    return out
 
 
 # Which sub-trees are written in flow style ({a: 1}) when created fresh.
@@ -153,8 +150,7 @@ _FLOW_RULES: dict[str, int] = {
 
 def _apply_flow(old: Any, new: Mapping[str, Any]) -> Any:
     root = old if isinstance(old, CommentedMap) else CommentedMap()
-    for k in [k for k in root if k not in new]:
-        del root[k]
+    _drop(root, new)
     for k, v in new.items():
         depth = _FLOW_RULES.get(k)
         if k == "nodes" and isinstance(v, Mapping):
@@ -163,8 +159,7 @@ def _apply_flow(old: Any, new: Mapping[str, Any]) -> Any:
             nodes_new = cast(Mapping[str, Any], v)
             if "kind" in next(iter(nodes_new.values()), {}):  # design nodes
                 assert isinstance(nodes_old, CommentedMap)
-                for nk in [nk for nk in nodes_old if nk not in nodes_new]:
-                    del nodes_old[nk]
+                _drop(nodes_old, nodes_new)
                 for nk, nv in nodes_new.items():
                     nodes_old[nk] = _merge_node(nodes_old.get(nk), cast(Mapping[str, Any], nv))
                 root[k] = nodes_old
@@ -180,14 +175,10 @@ def _apply_flow(old: Any, new: Mapping[str, Any]) -> Any:
 
 def _merge_node(old: Any, new: Mapping[str, Any]) -> Any:
     m = old if isinstance(old, CommentedMap) else CommentedMap()
-    for k in [k for k in m if k not in new]:
-        del m[k]
+    _drop(m, new)
     for k, v in new.items():
         depth = 0 if k in ("params", "unused", "inputs") else None
-        if k in m:
-            m[k] = _merge(m[k], v, depth)
-        else:
-            m[k] = _fresh(v, depth)
+        m[k] = _merge(m[k], v, depth) if k in m else _fresh(v, depth)
     return m
 
 
@@ -226,11 +217,9 @@ def dump_text(data: Mapping[str, Any], old_text: str | None = None, header: str 
     return buf.getvalue()
 
 
-def write(path: Path, data: Mapping[str, Any], header: str = "", renames: Renames | None = None) -> bool:
-    """Write YAML, preserving comments of an existing file. Returns True if changed."""
+def write(path: Path, data: Mapping[str, Any], header: str = "", renames: Renames | None = None) -> None:
+    """Write YAML, preserving comments of an existing file."""
     old_text = path.read_text() if path.exists() else None
     text = dump_text(data, old_text, header, renames)
-    if text == old_text:
-        return False
-    path.write_text(text)
-    return True
+    if text != old_text:
+        path.write_text(text)

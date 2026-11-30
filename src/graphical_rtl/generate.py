@@ -13,10 +13,11 @@ from .check import Resolved, driver_key
 from .schema import CONCAT_OUT, ConcatNode, Const, PinRef, Source, SvStyle
 
 
-def _rows(rows: list[tuple[str, ...]], indent: str, align: bool) -> list[str]:
-    """Join the cells of each row with spaces, padded to columns if `align`."""
+def _rows(rows: list[tuple[str, ...]], indent: str, align: bool, sep: str = "") -> list[str]:
+    """Join the cells of each row with spaces, padded to columns if `align`. sep: between rows."""
     if not rows:
         return []
+    rows = [(*r[:-1], r[-1] + sep) for r in rows[:-1]] + rows[-1:]
     ncols = max(len(r) for r in rows)
     widths = [max((len(r[i]) for r in rows if i < len(r) - 1), default=0) for i in range(ncols - 1)]
     out: list[str] = []
@@ -26,10 +27,9 @@ def _rows(rows: list[tuple[str, ...]], indent: str, align: bool) -> list[str]:
     return out
 
 
-def _conn(name: str, expr: str, align: bool, last: bool) -> tuple[str, ...]:
-    """`.name (expr),` in columns when aligned, `.name(expr),` otherwise."""
-    sep = "" if last else ","
-    return (f".{name}", f"({expr}){sep}") if align else (f".{name}({expr}){sep}",)
+def _conn(name: str, expr: str, align: bool) -> tuple[str, ...]:
+    """`.name (expr)` in columns when aligned, `.name(expr)` otherwise."""
+    return (f".{name}", f"({expr})") if align else (f".{name}({expr})",)
 
 
 def net_names(res: Resolved) -> dict[str, str]:
@@ -92,21 +92,16 @@ def generate_sv(res: Resolved, origin: str = "") -> str:
     # -- header ----------------------------------------------------------------
     if d.parameters:
         lines.append(f"module {d.top} #(")
-        plist = list(d.parameters.items())
-        lines += _rows([("parameter int", k, f"= {v}{',' if i < len(plist) - 1 else ''}")
-                        for i, (k, v) in enumerate(plist)], i1, st.align)
+        lines += _rows([("parameter int", k, f"= {v}") for k, v in d.parameters.items()], i1, st.align, ",")
         lines.append(") (")
     else:
         lines.append(f"module {d.top} (")
     rows: list[tuple[str, ...]] = []
-    plist2 = list(d.ports.items())
-    for i, (pname, port) in enumerate(plist2):
+    for pname, port in d.ports.items():
         t = res.port_types[pname]
-        sep = "," if i < len(plist2) - 1 else ""
         # interface ports have no direction keyword: the modport says it all
-        rows.append(("" if t.iface else port.dir, t.type,
-                     f"{pname}{' ' + t.unpacked if t.unpacked else ''}{sep}"))
-    lines += _rows(rows, i1, st.align)
+        rows.append(("" if t.iface else port.dir, t.type, f"{pname}{' ' + t.unpacked if t.unpacked else ''}"))
+    lines += _rows(rows, i1, st.align, ",")
     lines.append(");")
 
     # -- nets ------------------------------------------------------------------
@@ -125,37 +120,26 @@ def generate_sv(res: Resolved, origin: str = "") -> str:
                     continue
                 unpacked = " " + pi.unpacked if pi.unpacked else ""
                 net_rows.append((pi.type, f"{names[key]}{unpacked};{note}"))
-    if net_rows:
-        lines.append("")
-        lines += _rows(net_rows, i1, st.align)
-    if if_rows:
-        lines.append("")
-        lines += _rows(if_rows, i1, st.align)
+    for group in (net_rows, if_rows):
+        if group:
+            lines += ["", *_rows(group, i1, st.align)]
 
     # -- instances -------------------------------------------------------------
     for iname, node in d.instances.items():
         pins = res.pins[iname]
         lines.append("")
-        plist3 = list(node.params.items())
-        if not plist3:
+        if not node.params:
             lines.append(f"{i1}{node.module} {iname} (")
         elif st.params == "inline":
-            params = ", ".join(f".{k}({v})" for k, v in plist3)
+            params = ", ".join(f".{k}({v})" for k, v in node.params.items())
             lines.append(f"{i1}{node.module} #({params}) {iname} (")
         else:
             lines.append(f"{i1}{node.module} #(")
-            lines += _rows([_conn(k, str(v), st.align, i == len(plist3) - 1)
-                            for i, (k, v) in enumerate(plist3)], i2, st.align)
+            lines += _rows([_conn(k, str(v), st.align) for k, v in node.params.items()], i2, st.align, ",")
             lines.append(f"{i1}) {iname} (")
-        conns: list[tuple[str, ...]] = []
-        plist4 = list(pins.values())
-        for i, pi in enumerate(plist4):
-            if pi.direction == "input":
-                expr = _expr(res.sinks[f"{iname}.{pi.name}"], names)
-            else:
-                expr = names[f"{iname}.{pi.name}"]
-            conns.append(_conn(pi.name, expr, st.align, i == len(plist4) - 1))
-        lines += _rows(conns, i2, st.align)
+        exprs = [(p.name, f"{iname}.{p.name}", p.direction == "input") for p in pins.values()]
+        lines += _rows([_conn(name, _expr(res.sinks[key], names) if is_input else names[key], st.align)
+                        for name, key, is_input in exprs], i2, st.align, ",")
         lines.append(f"{i1});")
 
     # -- top outputs not driven directly by a pin ----------------------------
@@ -168,8 +152,7 @@ def generate_sv(res: Resolved, origin: str = "") -> str:
             continue
         assigns.append((f"assign {pname}", f"= {_expr(src, names)};"))
     if assigns:
-        lines.append("")
-        lines += _rows(assigns, i1, st.align)
+        lines += ["", *_rows(assigns, i1, st.align)]
 
     lines.append("endmodule")
     if st.default_nettype_none:

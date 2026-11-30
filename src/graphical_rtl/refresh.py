@@ -17,15 +17,18 @@ from .drawio import (
     Cell,
     add_object,
     Box,
+    first_cells,
+    first_model,
     fmt,
     merge_style,
+    mx_of,
     node_size,
-    page_model,
     pin_offset,
     plain,
     read_cells,
-    read_pages,
     split_list,
+    style_text,
+    to_text,
 )
 from .junctions import drop_stale
 from .library import generic_parts, module_parts
@@ -39,8 +42,7 @@ _NAMES = ("instance", "module", "name", "value", "port", "top", "filelist")
 
 def sources_of(text: str) -> tuple[str, str] | None:
     """The file list and the symbols named on the diagram's title box ("" for none)."""
-    pages = read_pages(text)
-    for c in read_cells(page_model(pages[0])) if pages else []:
+    for c in first_cells(text):
         if c.grtl == "design":
             return c.attrs.get("filelist", "").strip(), c.attrs.get("symbols", "").strip()
     return None
@@ -49,8 +51,7 @@ def sources_of(text: str) -> tuple[str, str] | None:
 def tray_place_of(text: str) -> tuple[float, float] | None:
     """Where the parts tray of a diagram is (it may have been moved)."""
     try:
-        pages = read_pages(text)
-        return tray_place(read_cells(page_model(pages[0]))) if pages else None
+        return tray_place(first_cells(text))
     except (ET.ParseError, ValueError):
         return None
 
@@ -60,12 +61,9 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
     """The diagram with its pins and parts tray matching the modules, and what was
     changed. annotate: also give parts that have no name yet ("u_and?") one."""
     root = ET.fromstring(text)
-    pages = [root] if root.tag == "mxGraphModel" else list(root.findall("diagram"))
-    if not pages:
-        return text, []
-    model = root if root.tag == "mxGraphModel" else page_model(pages[0])
-    cells_elem = model.find("root")
-    if cells_elem is None:
+    model = first_model(root)
+    cells_elem = model.find("root") if model is not None else None
+    if model is None or cells_elem is None:
         return text, []
     notes = _tidy_names(cells_elem)
     cells = read_cells(model)
@@ -80,8 +78,7 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
         notes += _turn_wires(cells, tray)
     wired = {end for c in cells if c.edge for end in (c.source, c.target) if end}
     for c in cells:
-        module = c.attrs.get("module", "").strip()
-        m = lib.modules.get(module) if c.grtl in NODE_KINDS and c.grtl != "stub" and c.id not in tray else None
+        m = lib.modules.get(c.module) if c.grtl in NODE_KINDS and c.grtl != "stub" and c.id not in tray else None
         if m is not None and c.box is not None:
             pins = [x for x in cells if x.parent == c.id and x.grtl in ("pin", "stale")]
             note = _refresh_block(cells_elem, c, pins, m, wired, keep_size or m.symbol is not None)
@@ -96,13 +93,7 @@ def refresh(text: str, lib: SvLibrary, annotate: bool = False,
         note = update_tray(cells_elem, read_cells(model), parts or None, place)
         if note:
             notes.append(note)
-    if not notes:
-        return text, []
-    if root is not model and pages[0].find("mxGraphModel") is None:  # was compressed
-        pages[0].text = None
-        pages[0].append(model)
-    ET.indent(root, space="  ")
-    return ET.tostring(root, encoding="unicode") + "\n", notes
+    return (to_text(root), notes) if notes else (text, [])
 
 
 def _role(c: Cell | None) -> str:
@@ -133,7 +124,7 @@ def _turn_wires(cells: list[Cell], tray: set[str]) -> list[str]:
             continue
         if (_role(by_id.get(e.source or "")), _role(by_id.get(e.target or ""))) != ("sink", "driver"):
             continue
-        mx = e.elem if e.elem.tag == "mxCell" else e.elem.find("mxCell")
+        mx = mx_of(e.elem)
         if mx is None:
             continue
         mx.set("source", e.target or "")
@@ -151,7 +142,7 @@ def _turn_wires(cells: list[Cell], tray: set[str]) -> list[str]:
             style.pop(k, None)
         style.update({"endArrow": INVERT_MARK, "endFill": "0", "endSize": "8"} if bubble
                      else {"startArrow": "none", "endArrow": "block", "endFill": "1", "endSize": "4"})
-        mx.set("style", "".join(f"{k}={v};" if v else f"{k};" for k, v in style.items()))
+        mx.set("style", style_text(style))
         arr = mx.find("mxGeometry/Array[@as='points']")
         if arr is not None:
             arr[:] = list(reversed(list(arr)))
@@ -229,7 +220,7 @@ def _refresh_block(cells: ET.Element, block: Cell, pins: list[Cell], m: ModuleIn
         cells.remove(c.elem)
     stale = [c for c in gone if c.id in wired]
     for c in stale:
-        _restyle(c, "stale", merge_style(_style(c), STYLE["pin_stale"]))
+        _restyle(c, "stale", merge_style(style_text(c.style), STYLE["pin_stale"]))
         c.elem.set("tooltip", f"{m.name} has no such port any more")
     for name, c in live.items():
         if c.grtl == "stale":
@@ -294,11 +285,6 @@ def _refresh_block(cells: ET.Element, block: Cell, pins: list[Cell], m: ModuleIn
 
 def _side(c: Cell) -> str:
     return "output" if c.attrs.get("dir") == "output" else "input"
-
-
-def _style(c: Cell) -> str:
-    mx = c.elem if c.elem.tag == "mxCell" else c.elem.find("mxCell")
-    return "" if mx is None else mx.get("style", "")
 
 
 def _restyle(c: Cell, grtl: str, style: str) -> None:

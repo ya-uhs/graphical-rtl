@@ -7,7 +7,6 @@ layered arrangement (people are expected to move them afterwards).
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import json
 import xml.etree.ElementTree as ET
@@ -34,17 +33,15 @@ from .drawio import (
     add_object,
     HEADER,
     const_size,
+    first_cells,
     fmt,
     label_size,
     geometry,
     merge_style,
     new_model,
     node_size,
-    page_model,
     pin_offset,
     port_size,
-    read_cells,
-    read_pages,
     title_size,
     to_text,
 )
@@ -64,6 +61,7 @@ from .schema import (
     SvStyle,
     design_to_data,
     layout_to_data,
+    matches,
     num,
 )
 
@@ -91,11 +89,6 @@ def symbol_of(res: Resolved, name: str) -> Symbol | None:
     return symbol(bits_of(res, name)) if isinstance(node, ConcatNode) else res.modules[node.module].symbol
 
 
-def _node_label_params(res: Resolved, name: str) -> str:
-    node = res.design.instances[name]
-    return ", ".join(f"{k}={v}" for k, v in node.params.items())
-
-
 def node_dims(res: Resolved, name: str) -> tuple[int, int]:
     sym = symbol_of(res, name)
     if sym is not None:
@@ -104,11 +97,10 @@ def node_dims(res: Resolved, name: str) -> tuple[int, int]:
     pins = res.pins[name]
     ins = [p.name for p in pins.values() if p.direction == "input"]
     outs = [p.name for p in pins.values() if p.direction == "output"]
-    params = _node_label_params(res, name)
+    params = ", ".join(f"{k}={v}" for k, v in node.params.items())
     if isinstance(node, StubNode):
         ins, outs = ([pin_text(p, node.ports.get(p, "input")) for p in x] for x in (ins, outs))
-    w, h = node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
-    return w, h
+    return node_size(node.kind, name, node.module + (f" #({params})" if params else ""), ins, outs)
 
 
 def _wire_weights(res: Resolved) -> dict[tuple[str, str], int]:
@@ -442,9 +434,7 @@ def export_drawio(res: Resolved, layout: Layout, old: str = "") -> tuple[str, La
                    style, "1", box, edits="name")
 
     # -- wires -----------------------------------------------------------------
-    ends_of: dict[str, tuple[str, str]] = {}
-    for sink, src in res.sinks.items():
-        ends_of[sink] = _end_cells(sink, src, labelled)
+    ends_of = {sink: _end_cells(sink, src, labelled) for sink, src in res.sinks.items()}
     routes = route_wires(res, lay, geo, earlier_routes(old, lay.rules, ends_of))
     nets: dict[str, list[tuple[str, list[Point]]]] = {}
     colors: dict[str, str | None] = {}
@@ -497,14 +487,15 @@ def select_room(text: str) -> float:
 def _end_cells(sink: str, src: Source, labelled: dict[str, tuple[str, bool]]) -> tuple[str, str]:
     """The cells that a wire is between."""
     r = src.ref
-    if sink in labelled and not labelled[sink][1]:
+    _port, on_output = labelled.get(sink, ("", None))
+    if on_output is False:
         source = f"label:{sink}"
     elif isinstance(r, Const):
         source = f"const:{sink}"
     else:
         source = f"pin:{r.key}" if isinstance(r, PinRef) else f"port:{r.port}"
-    target = f"pin:{sink}" if "." in sink else f"port:{sink}"
-    return source, f"label:{sink}" if sink in labelled and labelled[sink][1] else target
+    target = f"label:{sink}" if on_output else f"pin:{sink}" if "." in sink else f"port:{sink}"
+    return source, target
 
 
 def earlier_routes(text: str, rules: LayoutRules, ends: dict[str, tuple[str, str]]) -> dict[str, list[Point]]:
@@ -512,8 +503,7 @@ def earlier_routes(text: str, rules: LayoutRules, ends: dict[str, tuple[str, str
     same shapes now. None if it was drawn by other rules."""
     out: dict[str, list[Point]] = {}
     try:
-        pages = read_pages(text) if text else []
-        cells = read_cells(page_model(pages[0])) if pages else []
+        cells = first_cells(text) if text else []
     except (ET.ParseError, ValueError):
         return out
     by_id = {c.id: c for c in cells}
@@ -601,18 +591,12 @@ def wire_ends(res: Resolved, geo: Geometry, sink: str) -> tuple[Point, Point] | 
         return (b.right if right else b.x, b.y + b.h / 2)
 
     r = res.sinks[sink].ref
-    label = geo.labels.get(sink)
-    if label is not None and not isinstance(r, PinRef):
-        sb = label
-    elif isinstance(r, PinRef):
-        sb = geo.pins.get(r.key)
-    elif isinstance(r, PortRef):
-        sb = geo.ports.get(r.port)
-    else:
-        sb = geo.consts.get(sink)
+    label = geo.labels.get(sink)  # stands for the port at one end
     db = geo.pins.get(sink) if "." in sink else geo.ports.get(sink)
-    if label is not None and isinstance(r, PinRef):
-        db = label
+    if isinstance(r, PinRef):
+        sb, db = geo.pins.get(r.key), label or db
+    else:
+        sb = label or (geo.ports.get(r.port) if isinstance(r, PortRef) else geo.consts.get(sink))
     if sb is None or db is None:
         return None
     return mid(sb, True), mid(db, False)
@@ -656,7 +640,7 @@ def label_sinks(res: Resolved, lay: Layout) -> dict[str, tuple[str, bool]]:
     `rules.net_labels`.
     """
     def wanted(sink: str, port: str) -> bool:
-        return sink in lay.labels or any(fnmatch.fnmatchcase(port, p) for p in lay.rules.net_labels)
+        return sink in lay.labels or matches(port, lay.rules.net_labels)
 
     out: dict[str, tuple[str, bool]] = {}
     for sink, src in res.sinks.items():
@@ -671,27 +655,12 @@ def label_sinks(res: Resolved, lay: Layout) -> dict[str, tuple[str, bool]]:
 
 def rule_attrs(rules: LayoutRules) -> dict[str, str]:
     """Layout rules as attributes of the title box (editable with Edit Data)."""
-    out: dict[str, str] = {}
-    for k in RULE_FIELDS:
-        v: object = getattr(rules, k)
-        if isinstance(v, list):
-            text = ", ".join(str(x) for x in cast(list[object], v))
-        elif isinstance(v, dict):
-            text = ", ".join(f"{a}={b}" for a, b in cast(dict[str, str], v).items())
-        elif isinstance(v, bool):
-            text = "true" if v else "false"
-        else:
-            text = str(v)
-        out[f"rule_{k}"] = text
-    return out
+    return {f"rule_{k}": _attr_text(getattr(rules, k), ", ") for k in RULE_FIELDS}
 
 
 def color_of(rules: LayoutRules, *names: str | None) -> str | None:
     """Colour of the first rule matching any of the names (port / driving pin)."""
-    for pat, color in rules.colors.items():
-        if any(n is not None and fnmatch.fnmatchcase(n, pat) for n in names):
-            return color
-    return None
+    return next((color for pat, color in rules.colors.items() if any(n and matches(n, [pat]) for n in names)), None)
 
 
 def _colored(style: str, color: str | None, font: bool = False) -> str:
@@ -708,14 +677,12 @@ def version_stamp(design: Design, layout: Layout) -> str:
 
 def sv_attrs(style: SvStyle) -> dict[str, str]:
     """SV formatting settings as attributes of the title box (kept through draw.io)."""
-    out: dict[str, str] = {}
-    for k in SV_FIELDS:
-        v: object = getattr(style, k)
-        if isinstance(v, list):
-            text = "\n".join(str(x) for x in cast(list[object], v))
-        elif isinstance(v, bool):
-            text = "true" if v else "false"
-        else:
-            text = str(v)
-        out[f"sv_{k}"] = text
-    return out
+    return {f"sv_{k}": _attr_text(getattr(style, k), "\n") for k in SV_FIELDS}
+
+
+def _attr_text(v: object, sep: str) -> str:
+    if isinstance(v, list):
+        return sep.join(str(x) for x in cast(list[object], v))
+    if isinstance(v, dict):
+        return sep.join(f"{a}={b}" for a, b in cast(dict[str, str], v).items())
+    return str(v).lower() if isinstance(v, bool) else str(v)

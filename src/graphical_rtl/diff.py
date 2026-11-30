@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Literal
 
-from .drawio import Box, add_object, merge_style
+from .drawio import Box, add_object, merge_style, mx_of, to_text
 from .schema import AnyNode, ConcatNode, Design, PinRef, PortRef, StubNode, parse_source, sink_of
 
 Op = Literal["add", "remove", "change"]
@@ -142,17 +142,11 @@ def annotate(drawio_text: str, old: Design, new: Design, changes: list[Change],
     root = ET.fromstring(drawio_text)
     cells = root.find("diagram/mxGraphModel/root")
     assert cells is not None
-    by_id: dict[str, ET.Element] = {}
-    for e in cells:
-        cid = e.get("id")
-        if cid:
-            by_id[cid] = e
+    by_id = {e.get("id", ""): e for e in cells}
 
     def mark(cid: str, color: str, width: int = 3) -> None:
         e = by_id.get(cid)
-        if e is None:
-            return
-        mx = e if e.tag == "mxCell" else e.find("mxCell")
+        mx = mx_of(e) if e is not None else None
         if mx is None:
             return
         mx.set("style", merge_style(mx.get("style", ""), f"strokeColor={color};strokeWidth={width};"))
@@ -212,6 +206,5 @@ def annotate(drawio_text: str, old: Design, new: Design, changes: list[Change],
                "text;html=1;align=left;verticalAlign=top;fontSize=12;"
                "strokeColor=#999999;fillColor=#ffffff;spacingLeft=4;spacingRight=4;",
                "1", Box(x, y, max(420, 8 * len(title) + 20), 12 + 20 * len(lines)))
-    ET.indent(root, space="  ")
-    return ET.tostring(root, encoding="unicode") + "\n"
+    return to_text(root)
 

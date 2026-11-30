@@ -92,49 +92,41 @@ def _hashes(p: Paths) -> dict[str, str | None]:
 
 def _save_state(p: Paths) -> None:
     state: dict[str, object] = dict(_hashes(p))
-    text = p.drawio.read_text() if p.drawio.exists() else None
-    state["stamp"] = read_stamp(text) if text is not None else None
-    state["names"] = read_names(text) if text is not None else {}
+    text = p.drawio.read_text() if p.drawio.exists() else ""
+    state["stamp"] = read_stamp(text)
+    state["names"] = read_names(text) if text else {}
     state["symbols"] = _symbols_used(p)
     try:  # what both sides had: tells later which side changed what
         state["design"] = design_to_data(load_design(p.yaml))
     except YamlError:
         pass
+    _write_state(p, state)
+
+
+def _write_state(p: Paths, state: dict[str, object]) -> None:
     p.state.write_text(json.dumps(state, indent=2) + "\n")
 
 
-def _load_state(p: Paths) -> dict[str, str | None]:
+def _load_state(p: Paths) -> dict[str, object]:
     try:
         data: object = json.loads(p.state.read_text())
     except (OSError, ValueError):
         return {}
-    if not isinstance(data, dict):
-        return {}
-    items = cast(dict[str, object], data).items()
-    return {k: v for k, v in items if isinstance(v, str)}
+    return cast(dict[str, object], data) if isinstance(data, dict) else {}
 
 
 def _load_base(p: Paths) -> Design | None:
     """The connections as of the last sync, if recorded."""
     try:
-        data: object = json.loads(p.state.read_text())
-        if isinstance(data, dict):
-            return Design.model_validate(cast(dict[str, object], data).get("design"))
-    except (OSError, ValueError):
-        pass
-    return None
+        return Design.model_validate(_load_state(p).get("design"))
+    except ValueError:
+        return None
 
 
 def _renames(p: Paths, imp: Imported) -> dict[str, dict[str, str]]:
     """Ports and blocks that are the same shape as at the last sync under a new name."""
-    try:
-        data: object = json.loads(p.state.read_text())
-    except (OSError, ValueError):
-        return {}
-    names = cast(dict[str, object], data).get("names") if isinstance(data, dict) else None
-    if not isinstance(names, dict):
-        return {}
-    last = cast(dict[str, object], names)
+    names = _load_state(p).get("names")
+    last = cast(dict[str, object], names) if isinstance(names, dict) else {}
     out: dict[str, dict[str, str]] = {"ports": {}, "nodes": {}}
     for ref, cells in imp.cells.items():
         kind, _, name = ref.partition(":")
@@ -311,12 +303,10 @@ def refresh_diagram(p: Paths, log: Log, annotate: bool = False) -> None:
     for n in notes:
         log(f"update: {p.drawio.name}: {n}")
     if in_step:  # nobody edited the diagram: it still has nothing new for the YAML
-        state = cast(dict[str, object], json.loads(p.state.read_text()))
-        state["drawio"] = _sha(p.drawio)
-        p.state.write_text(json.dumps(state, indent=2) + "\n")
+        _write_state(p, {**_load_state(p), "drawio": _sha(p.drawio)})
 
 
-def check_not_stale(p: Paths, state: dict[str, str | None], imp: Imported) -> None:
+def check_not_stale(p: Paths, state: dict[str, object], imp: Imported) -> None:
     """Refuse a diagram saved from a copy older than the last export.
 
     Typical case: the YAML was changed (by hand or by AI), `grtl generate`
@@ -440,38 +430,30 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
     problems = lib.check_top(sv, str(out), res.design.top)
     if problems:
         raise SyncError("generated SV does not compile cleanly:\n" + "\n".join(f"  {x}" for x in problems))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    if not out.exists() or out.read_text() != sv:
-        out.write_text(sv)
-        log(f"generate: {out}")
-    else:
-        log(f"generate: {out} (unchanged)")
+
+    def put(path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists() or path.read_text() != text:
+            path.write_text(text)
+            log(f"generate: {path}")
+        elif path == out:
+            log(f"generate: {path} (unchanged)")
+
+    put(out, sv)
     parts: list[Path] = []
     for name in sorted({n.module for n in res.design.instances.values()} & set(lib.builtin)):
-        part, sv = out_dir / "grtl_parts" / f"{name}.sv", lib.builtin[name].read_text()
-        part.parent.mkdir(exist_ok=True)
-        if not part.exists() or part.read_text() != sv:
-            part.write_text(sv)
-            log(f"generate: {part}")
-        parts.append(part)
+        parts.append(out_dir / "grtl_parts" / f"{name}.sv")
+        put(parts[-1], lib.builtin[name].read_text())
     declared, _ = stubs_of(res.design)
     for name, s in declared.items():
         users = ", ".join(n for n, x in res.design.instances.items() if x.kind == "stub" and x.module == name)
         if name in lib.written:
             log(f"warning: {users}: '{name}' is written by now (it is in the file list): make it kind: block")
             continue
-        stub, sv = out_dir / "grtl_stubs" / f"{name}.sv", stub_sv(s, p.yaml.name)
-        stub.parent.mkdir(exist_ok=True)
-        if not stub.exists() or stub.read_text() != sv:
-            stub.write_text(sv)
-            log(f"generate: {stub}")
+        parts.append(out_dir / "grtl_stubs" / f"{name}.sv")
+        put(parts[-1], stub_sv(s, p.yaml.name))
         log(f"warning: {users}: '{name}' is a stub")
-        parts.append(stub)
-    fl = out_dir / f"{res.design.top}.f"
-    text = filelist_text(lib.filelist, out_dir, out, p.yaml.name, parts)
-    if not fl.exists() or fl.read_text() != text:
-        fl.write_text(text)
-        log(f"generate: {fl}")
+    put(out_dir / f"{res.design.top}.f", filelist_text(lib.filelist, out_dir, out, p.yaml.name, parts))
     return out
 
 
@@ -513,9 +495,8 @@ def run_check(path: Path, out_dir: Path, log: Log) -> None:
                             + "\n".join(f"  {d}" for d in diffs))
         else:
             log(f"check: {p.drawio.name}: in step with the YAML")
-    lib_file = p.base / f"{p.stem}.lib.xml"
-    text = build_library(lib, res.design.filelist, res.design.logic_modules, res.design.top)
-    if not lib_file.exists() or not same_library(lib_file.read_text(), text):
+    lib_file, text = _library_file(p, res.design, lib)
+    if text is not None:
         problems.append(f"{lib_file.name} is out of date (run `grtl generate`)")
     try:
         generate(p, out_dir, log)
@@ -530,12 +511,18 @@ def write_library(p: Paths, log: Log) -> Path:
     """<top>.lib.xml: draw.io shapes for the modules in the file list (kept up to date)."""
     design = load_design(p.yaml)
     lib = library_for(p, design)
-    out = p.base / f"{p.stem}.lib.xml"
-    text = build_library(lib, design.filelist, design.logic_modules, design.top)
-    if not out.exists() or not same_library(out.read_text(), text):
+    out, text = _library_file(p, design, lib)
+    if text is not None:
         out.write_text(text)
         log(f"library: {out.name} ({len(lib.modules)} modules)")
     return out
+
+
+def _library_file(p: Paths, design: Design, lib: SvLibrary) -> tuple[Path, str | None]:
+    """<top>.lib.xml, and what should be in it if that is something else."""
+    path = p.base / f"{p.stem}.lib.xml"
+    text = build_library(lib, design.filelist, design.logic_modules, design.top)
+    return path, None if path.exists() and same_library(path.read_text(), text) else text
 
 
 def library_of(path: Path) -> SvLibrary:
