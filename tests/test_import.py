@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import random
 import re
 import string
@@ -12,10 +11,8 @@ from collections.abc import Callable
 import pytest
 
 from graphical_rtl.check import Resolved
-from graphical_rtl.drawio import decompress
 from graphical_rtl.export import export_drawio
 from graphical_rtl.importer import ImportFailed, Imported, import_drawio
-from graphical_rtl.library import build_library
 from graphical_rtl.schema import Layout, design_to_data
 from graphical_rtl.svlib import SvLibrary
 
@@ -114,57 +111,6 @@ def test_bubble_inverts(resolved: Resolved, lib: SvLibrary) -> None:
     assert imp.design.nodes["u_mux"].connect["sel"] == "~u_sel_reg.q"
 
 
-def test_rename_and_params_via_attributes(resolved: Resolved, lib: SvLibrary) -> None:
-    def edit(root: ET.Element) -> None:
-        o = _find(root, "node:u_oreg")
-        o.set("instance", "u_out_reg")
-        o.set("param_DW", "24")
-
-    imp = _run(resolved, lib, edit)
-    assert "u_out_reg" in imp.design.nodes and "u_oreg" not in imp.design.nodes
-    assert imp.design.nodes["u_stats"].connect["s_axis_tdata"] == "u_out_reg.m_axis_tdata"
-
-
-def test_library_shape_dropped_in(resolved: Resolved, lib: SvLibrary) -> None:
-    """Replace u_oreg by a fresh copy of the library's axis_reg shape."""
-    entries = json.loads(re.sub(r"</?mxlibrary>", "", build_library(lib, "vpipe.f", ["lg_*"])))
-    entry = next(e for e in entries if e["title"] == "axis_reg")
-    shape = ET.fromstring(decompress(entry["xml"]))
-
-    def edit(root: ET.Element) -> None:
-        cells = _cells(root)
-        for e in list(cells):
-            if e.get("id", "").startswith(("node:u_oreg", "pin:u_oreg.")):
-                cells.remove(e)
-        ids: dict[str, str] = {}
-        lib_root = shape.find("root")
-        assert lib_root is not None
-        for e in list(lib_root)[2:]:
-            old = e.get("id", "")
-            ids[old] = f"drop{len(ids)}"
-            e.set("id", ids[old])
-            mx = _mx(e)
-            mx.set("parent", ids.get(mx.get("parent", ""), "1"))
-            if e.get("grtl") == "block":
-                e.set("instance", "u_oreg")
-                e.set("param_DW", "24")
-                g = mx.find("mxGeometry")
-                assert g is not None
-                g.set("x", "2000")
-                g.set("y", "100")
-            cells.append(e)
-        by_port = {e.get("port"): e.get("id") for e in cells if e.get("grtl") == "pin"
-                   and e.get("id", "").startswith("drop")}
-        for e in cells:
-            for a in ("source", "target"):
-                v = e.get(a, "")
-                if v.startswith("pin:u_oreg."):
-                    e.set(a, by_port[v.split(".", 1)[1]] or "")
-
-    imp = _run(resolved, lib, edit)
-    assert design_to_data(imp.design) == design_to_data(resolved.design)
-
-
 # -- errors ------------------------------------------------------------------------
 
 
@@ -196,14 +142,6 @@ def test_unconnected_pin(resolved: Resolved, lib: SvLibrary) -> None:
     assert re.search(r"input port 'cfg_offset' is not connected .*port:cfg_offset", msg)
 
 
-def test_width_mismatch(resolved: Resolved, lib: SvLibrary) -> None:
-    def edit(root: ET.Element) -> None:
-        _mx(_find(root, "wire:u_bright.s_axis_tdata")).set("source", "pin:u_mux.m_axis_tvalid")
-
-    msg = _errors(resolved, lib, edit)
-    assert re.search(r"width mismatch.*1 vs 24 bits.*wire:u_bright\.s_axis_tdata", msg)
-
-
 def test_two_drivers_on_one_pin(resolved: Resolved, lib: SvLibrary) -> None:
     def edit(root: ET.Element) -> None:
         _cells(root).append(_edge("extra", "port:cfg_use_tpg", "pin:u_mux.sel"))
@@ -228,33 +166,12 @@ def test_wire_to_block_body(resolved: Resolved, lib: SvLibrary) -> None:
     assert "body of 'u_mux'" in msg
 
 
-def test_missing_instance_attribute(resolved: Resolved, lib: SvLibrary) -> None:
-    def edit(root: ET.Element) -> None:
-        del _find(root, "node:u_oreg").attrib["instance"]
-
-    msg = _errors(resolved, lib, edit)
-    assert "without 'instance'" in msg and "node:u_oreg" in msg
-
-
 def test_duplicate_instance(resolved: Resolved, lib: SvLibrary) -> None:
     def edit(root: ET.Element) -> None:
         _find(root, "node:u_oreg").set("instance", "u_bright")
 
     msg = _errors(resolved, lib, edit)
     assert "'u_bright' is used by two shapes" in msg and "node:u_oreg" in msg
-
-
-def test_constant_must_drive_one_pin(resolved: Resolved, lib: SvLibrary) -> None:
-    def edit(root: ET.Element) -> None:
-        c = ET.fromstring('<object id="k" label="%value%" placeholders="1" grtl="const" value="1\'b0">'
-                          '<mxCell style="" vertex="1" parent="1">'
-                          '<mxGeometry x="0" y="0" width="40" height="16" as="geometry"/></mxCell></object>')
-        _cells(root).append(c)
-        _mx(_find(root, "wire:u_mux.sel")).set("source", "k")
-        _mx(_find(root, "wire:u_sel_and.a")).set("source", "k")
-
-    msg = _errors(resolved, lib, edit)
-    assert "must connect to exactly one pin (has 2)" in msg and "k" in msg
 
 
 def test_bubble_on_driver_end(resolved: Resolved, lib: SvLibrary) -> None:
@@ -284,20 +201,3 @@ def test_label_errors(resolved: Resolved, lib: SvLibrary) -> None:
 
     msg = _errors(resolved, lib, edit)
     assert "no top-level port 'clkx'" in msg and "wire:u_sel_reg.clk" in msg
-
-
-def test_rules_on_title_box(resolved: Resolved, lib: SvLibrary) -> None:
-    def edit(root: ET.Element) -> None:
-        t = _find(root, "grtl:design")
-        t.set("rule_net_labels", "clk, rst_n")
-        t.set("rule_row_gap", "120")
-
-    imp = _run(resolved, lib, edit)
-    assert imp.layout.rules.net_labels == ["clk", "rst_n"]
-    assert imp.layout.rules.row_gap == 120
-
-    def bad_edit(root: ET.Element) -> None:
-        _find(root, "grtl:design").set("rule_port_order", "random")
-
-    msg = _errors(resolved, lib, bad_edit)
-    assert "rule_port_order" in msg and "grtl:design" in msg

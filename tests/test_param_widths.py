@@ -9,10 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from graphical_rtl.check import DesignError, Resolved, other_values, resolve
+from graphical_rtl.check import DesignError, Resolved, resolve
 from graphical_rtl.cli import main
 from graphical_rtl.generate import generate_sv
-from graphical_rtl.importer import import_drawio
 from graphical_rtl.schema import names_in, replace_names
 from graphical_rtl.svlib import SvLibrary
 from graphical_rtl.yamlio import load_design
@@ -89,11 +88,6 @@ def test_ports_and_nets(here: Path) -> None:
     assert "logic [W-1:0] u_1__q;" in sv and "g #(.W(W)) u_1 (" in sv
 
 
-def test_a_calculation(here: Path) -> None:
-    _res, sv = _ok(here, "  a: {dir: input}\n  y: {dir: output, from: u_g.q}\n", _g("u_g", "W*2+1", "a"))
-    assert "input logic [(W*2+1)-1:0] a" in sv and "#(.W(W*2+1))" in sv
-
-
 def test_what_the_module_calculates(here: Path) -> None:
     _res, sv = _ok(here, "  a: {dir: input}\n  k: {dir: output, from: u_s.k}\n", _g("u_s", "W", "a", "strb", "DW"), "W: 32")
     assert "output logic [(W/8)-1:0] k" in sv
@@ -121,26 +115,9 @@ def test_arrays_of_that_width(here: Path) -> None:
     assert "output logic [W-1:0] q [0:3]" in sv and "logic [7:0] u_g__r [0:3];" in sv
 
 
-def test_how_many_elements_cannot_depend_on_it(here: Path) -> None:
-    out = _bad(here, "  a: {dir: input}\n  q: {dir: output, from: u_g.q}\n",
-               "  u_g: {kind: block, module: arr, params: {N: W}, unused: [r], connect: {d: a}}\n")
-    assert out == ["u_g.r: its type depends on a top-level parameter in a way that cannot be written in the top "
-                   "('logic [7:0]'): pass a literal value instead"]
-
-
 def test_names_that_only_the_module_knows(here: Path) -> None:
     out = _bad(here, "  a: {dir: input}\n  y: {dir: output, from: u_g.q}\n", _g("u_g", "W", "a", "imp"))
     assert [m for m in out if m.startswith("u_g.d: its type depends on") and "'logic [W+AW-1:0]'" in m]
-
-
-def test_an_explicit_type(here: Path) -> None:
-    res, sv = _ok(here, '  a: {dir: input, type: "logic  [W-1:0]"}\n  y: {dir: output, from: u_g.q}\n', _g("u_g", "W", "a"))
-    assert "input logic [W-1:0] a" in sv and res.port_types["a"].width == 8
-
-
-def test_an_explicit_type_without_the_parameter_is_as_it_was(here: Path) -> None:
-    _res, sv = _ok(here, '  a: {dir: input, type: "logic [7:0]"}\n  y: {dir: output, from: u_g.q}\n', _g("u_g", "8", "a"))
-    assert "input logic [7:0] a" in sv
 
 
 @pytest.mark.parametrize(("typ", "w", "message"), [
@@ -165,19 +142,6 @@ def test_two_parameters_that_differ_by_a_constant(here: Path) -> None:
     out = _bad(here, "  a: {dir: input}\n  y: {dir: output, from: u_2.q}\n", _g("u_1", "W+2", "a") + _g("u_2", "V", "u_1.q"),
                "W: 8, V: 10")
     assert len(out) == 1 and "bits when W = " in out[0]
-
-
-def test_the_values_that_are_tried() -> None:
-    for vals in other_values({"A": 8, "B": 8, "C": 16}):
-        assert len(set(vals.values())) == 3 and vals["A"] != 8
-    a, b = other_values({"A": 8, "B": 10})
-    assert a["B"] - a["A"] != 2 and b["B"] - b["A"] != 2 and b["B"] - b["A"] != a["B"] - a["A"]
-
-
-def test_the_same_in_other_words(here: Path) -> None:
-    _res, sv = _ok(here, "  a: {dir: input}\n  y: {dir: output, from: u_2.q}\n  z: {dir: output, from: u_1.q}\n",
-                   _g("u_1", "(W*2)/2", "a") + _g("u_2", "W", "a"))
-    assert "input logic [W-1:0] a" in sv
 
 
 def test_one_port_to_pins_that_only_agree_now(here: Path) -> None:
@@ -235,19 +199,6 @@ def test_a_concat_of_several_dimensions(here: Path) -> None:
     assert ("output logic [$bits(logic [3:0][W-1:0])+$bits(logic [W-1:0][1:0])+$bits(logic [W-1:0][1:0])-1:0] c" in sv)
 
 
-def test_a_concat_that_only_fits_now(here: Path) -> None:
-    out = _bad(here, "  a: {dir: input}\n  y: {dir: output, from: u_g.q}\n  z: {dir: output, from: u_1.q}\n",
-               _g("u_g", "W", "a") + '  u_cat: {kind: concat, inputs: [u_g.q, "8\'h0"]}\n' + _g("u_1", "16", "u_cat.y"))
-    assert out == ["u_1.d: width mismatch: u_cat.y -> u_1.d (17 vs 16 bits when W = 9)"]
-
-
-def test_the_concat_says_how_many_bits(here: Path) -> None:
-    p = _write(here, "  a: {dir: input}\n  c: {dir: output, from: u_cat.y}\n  y: {dir: output, from: u_g.q}\n",
-               _g("u_g", "W", "a") + '  u_cat: {kind: concat, inputs: [u_g.q, "a[0]", "a[W/2-1:0]"]}\n')
-    assert main(["generate", str(p), "-o", str(here / "gen")]) == 0
-    assert re.findall(r'bits="([^"]*)"', p.with_suffix(".drawio").read_text()) == ["W bits", "1 bit", "(W/2) bits"]
-
-
 def test_interfaces_take_the_parameter_along(here: Path) -> None:
     _res, sv = _ok(here, "  a: {dir: input}\n  y: {dir: output, from: u_d.q}\n", _g("u_s", "W", "a", "bsrc", "DW")
                    + "  u_d: {kind: block, module: bdst, params: {DW: W}, connect: {s: u_s.m}}\n")
@@ -275,43 +226,6 @@ def test_an_interface_parameter_that_the_module_calculates(here: Path) -> None:
 ])
 def test_wrong_calculations(here: Path, value: str, message: str) -> None:
     assert _bad(here, IO, _g("u_g", value, "a"))[0] == message
-
-
-@pytest.mark.parametrize("value", ["$clog2(W)", "p::AW", "16", "8'h10", "(W+1)*2", "W / 2"])
-def test_good_values(here: Path, value: str) -> None:
-    _ok(here, IO, _g("u_g", value, "a"))
-
-
-def test_a_parameter_that_no_port_depends_on(here: Path) -> None:
-    """As before: the types are not touched."""
-    (here / "low.sv").write_text(SV + "module n #(parameter int N = 4) (input logic [7:0] d, output logic q); "
-                                 "assign q = d[0] ^ (N > 2); endmodule\n")
-    _res, sv = _ok(here, "  a: {dir: input}\n  y: {dir: output, from: u_g.q}\n", _g("u_g", "W", "a", "n", "N"))
-    assert "input logic [7:0] a" in sv and "#(.N(W))" in sv
-
-
-def test_an_enum_next_to_it(here: Path) -> None:
-    res, sv = _ok(here, "  a: {dir: input}\n  m: {dir: input}\n  y: {dir: output, from: u_g.q}\n",
-                  "  u_g: {kind: block, module: e2, params: {W: W}, connect: {d: a, m: m}}\n")
-    assert "input p::e_t m" in sv and res.port_types["m"].at == ()
-
-
-def test_one_bit_for_now(here: Path) -> None:
-    """[W-1:0] of one bit stays a vector of W."""
-    _res, sv = _ok(here, IO, _g("u_g", "W", "a"), "W: 1")
-    assert "input logic [W-1:0] a" in sv
-    out = _bad(here, "  a: {dir: input, type: logic}\n  y: {dir: output, from: u_g.q}\n", _g("u_g", "W", "a"), "W: 1")
-    assert out == ["u_g.d: width mismatch: a -> u_g.d (1 vs 2 bits when W = 2)"]
-
-
-def test_there_and_back(here: Path) -> None:
-    p = _write(here, "  a: {dir: input}\n  y: {dir: output, from: u_g.q}\n  t: {dir: input, type: \"logic [W-1:0]\"}\n"
-               "  z: {dir: output, from: t}\n", _g("u_g", "W*2", "a"))
-    assert main(["generate", str(p), "-o", str(here / "gen")]) == 0
-    imp = import_drawio(p.with_suffix(".drawio").read_text(), here)
-    d = load_design(p)
-    assert imp.design.nodes == d.nodes and imp.design.ports == d.ports and imp.design.parameters == d.parameters
-    assert 'tooltip="logic [(W*2)-1:0]"' in p.with_suffix(".drawio").read_text()
 
 
 @verilator

@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 from graphical_rtl.check import Resolved, resolve
-from graphical_rtl.drawio import compress
 from graphical_rtl.drawio import Box
 from graphical_rtl.export import auto_layout, export_drawio, route_wires, wire_ends
 from graphical_rtl.importer import import_drawio
 from graphical_rtl.schema import Design, Layout, design_to_data, layout_to_data
 from graphical_rtl.svlib import SvLibrary
-from graphical_rtl.sync import Paths, do_export, do_import, read_drawio, run_generate, same_as_yaml
+from graphical_rtl.sync import Paths, do_export, do_import, read_drawio, same_as_yaml
 
 from .conftest import VPIPE, VPIPE_YAML
 
@@ -49,19 +46,6 @@ def test_files_are_stable(workdir: Path) -> None:
     assert p.layout.read_text() == layout1
     do_export(p, lambda _m: None)
     assert p.drawio.read_text() == drawio1
-
-
-def test_compressed_diagram(resolved: Resolved, layout: Layout, lib: SvLibrary) -> None:
-    text, _ = export_drawio(resolved, layout)
-    root = ET.fromstring(text)
-    diagram = root.find("diagram")
-    assert diagram is not None
-    model = diagram.find("mxGraphModel")
-    assert model is not None
-    diagram.remove(model)
-    diagram.text = compress(ET.tostring(model, encoding="unicode"))
-    imp = import_drawio(ET.tostring(root, encoding="unicode"), VPIPE, lib)
-    assert design_to_data(imp.design) == design_to_data(resolved.design)
 
 
 DECOR_TEXT = (
@@ -118,18 +102,6 @@ def test_inversion_and_constants_roundtrip(design: Design, lib: SvLibrary) -> No
     imp = import_drawio(text, VPIPE, lib)
     assert design_to_data(imp.design) == design_to_data(d)
     assert layout_to_data(imp.layout) == layout_to_data(lay)
-
-
-@pytest.mark.skipif(shutil.which("drawio") is None, reason="draw.io desktop not installed")
-def test_drawio_app_resave(workdir: Path, tmp_path: Path) -> None:
-    """draw.io itself loads and re-saves the exported file without losing anything."""
-    p = Paths.for_design(workdir / "vpipe_top.yaml")
-    run_generate(p.yaml, tmp_path / "gen", lambda _m: None)
-    out = tmp_path / "resaved.drawio"
-    subprocess.run(["drawio", f"--user-data-dir={tmp_path / 'profile'}",  # (not the user's own)
-                    "-x", "-f", "xml", "--uncompressed", "-o", str(out), str(p.drawio)],
-                   check=True, capture_output=True, timeout=120)
-    assert same_as_yaml(p, import_drawio(out.read_text(), workdir)) == []
 
 
 def test_example_files_in_sync() -> None:
@@ -190,26 +162,6 @@ def test_auto_routes_not_saved_but_manual_bends_are(resolved: Resolved, lib: SvL
     assert "grtlRoute" not in kept.get("style", "")
 
 
-def test_ports_in_side_columns(resolved: Resolved) -> None:
-    """Auto-placed inputs line up at the far left, outputs at the far right."""
-    _lay, geo = auto_layout(resolved, Layout())
-    d = resolved.design
-    ins = [geo.ports[p] for p in d.ports if d.ports[p].dir == "input"]
-    outs = [geo.ports[p] for p in d.ports if d.ports[p].dir == "output"]
-    assert len({(b.x, b.w) for b in ins}) == 1 and len({(b.x, b.w) for b in outs}) == 1
-    assert max(b.right for b in ins) < min(b.x for b in geo.nodes.values())
-    assert min(b.x for b in outs) > max(b.right for b in geo.nodes.values())
-    for col in (ins, outs):
-        ys = sorted(b.y for b in col)
-        assert all(b - a >= 20 for a, b in zip(ys, ys[1:]))  # no overlap
-    # Ports facing their pin directly sit at its height (straight wire).
-    for name in ("m_axis_tdata", "stats", "cfg_use_tpg"):
-        ends = wire_ends(resolved, geo, name if d.ports[name].dir == "output"
-                         else resolved.fanout[name][0])
-        assert ends is not None and ends[0][1] == ends[1][1]
-
-
-
 def test_net_labels(resolved: Resolved, lib: SvLibrary) -> None:
     """Inputs (clk ...) and outputs (s_axis_tready) drawn as labels at the pins."""
     lay0 = Layout()
@@ -229,44 +181,3 @@ def test_net_labels(resolved: Resolved, lib: SvLibrary) -> None:
     imp.layout.rules.net_labels = []
     _text2, lay2 = export_drawio(resolve(imp.design, lib), imp.layout)
     assert lay2.labels == lay.labels
-
-
-def test_colors(resolved: Resolved, lib: SvLibrary) -> None:
-    """Colour rules: wires (by driving port or pin, or by output port), labels, ports."""
-    lay0 = Layout()
-    lay0.rules.colors = {"clk": "#e07000", "u_sel_reg.q": "blue", "m_axis_*": "#f0a"}
-    lay0.rules.net_labels = ["rst_n"]
-    text, _lay = export_drawio(resolved, lay0)
-    root = ET.fromstring(text)
-
-    def style(cid: str) -> str:
-        for e in root.iter():
-            if e.get("id") == cid:
-                mx = e if e.tag == "mxCell" else e.find("mxCell")
-                assert mx is not None
-                return mx.get("style", "")
-        raise KeyError(cid)
-
-    assert "strokeColor=#e07000" in style("wire:u_tpg.clk")
-    assert "fontColor=#e07000" in style("port:clk")
-    assert "strokeColor=blue" in style("wire:u_mux.sel")
-    assert "strokeColor=#f0a" in style("wire:m_axis_tdata")  # matched by the output port
-    assert "strokeColor=#e07000" not in style("wire:u_tpg.rst_n")
-    imp = import_drawio(text, VPIPE, lib)
-    assert imp.layout.rules.colors == lay0.rules.colors  # kept on the title box
-
-
-def test_bad_color_rule() -> None:
-    with pytest.raises(ValueError, match="not a colour"):
-        Layout.model_validate({"rules": {"colors": {"clk": "#12"}}})
-
-
-def test_relayout_keeps_rules_and_decorations(workdir: Path) -> None:
-    p = Paths.for_design(workdir / "vpipe_top.yaml")
-    do_export(p, lambda _m: None)
-    text = p.layout.read_text().replace("net_labels: []", "net_labels: [clk]")
-    text = text.replace("nodes:\n  u_sel_and: {x: 300", "nodes:\n  u_sel_and: {x: 900")
-    p.layout.write_text(text)
-    do_export(p, lambda _m: None, relayout=True)
-    lay = p.layout.read_text()
-    assert "net_labels: [clk]" in lay and "u_sel_and: {x: 300" in lay

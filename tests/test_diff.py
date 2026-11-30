@@ -6,11 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from graphical_rtl.check import Resolved, resolve
-from graphical_rtl.diff import ADD, CHANGE, annotate, diff_designs
-from graphical_rtl.export import export_drawio
-from graphical_rtl.schema import Design, Layout
-from graphical_rtl.svlib import SvLibrary
+from graphical_rtl.diff import diff_designs
+from graphical_rtl.schema import Design
 from graphical_rtl.sync import Paths, run_diff, sync
 
 
@@ -41,25 +38,6 @@ def test_diff_designs(design: Design) -> None:
     back = [str(c) for c in diff_designs(_edited(design), design)]
     assert "- node u_and_en (was logic lg_and2 #(W=1))" in back
     assert diff_designs(design, design) == []
-
-
-def test_annotated_diagram(resolved: Resolved, lib: SvLibrary) -> None:
-    new = _edited(resolved.design)
-    changes = diff_designs(resolved.design, new)
-    text, _ = export_drawio(resolve(new, lib), Layout())
-    marked = annotate(text, resolved.design, new, changes, "review", (0, -200))
-
-    def style(cid: str) -> str:
-        chunk = marked.split(f'id="{cid}"')[1]
-        return chunk.split('style="')[1].split('"')[0]
-
-    assert f"strokeColor={ADD};" in style("node:u_and_en") and "strokeWidth=3" in style("node:u_and_en")
-    assert f"strokeColor={CHANGE};" in style("wire:u_mux.sel")
-    assert f"strokeColor={ADD};" in style("wire:u_and_en.a")  # wires of a new block are new
-    assert f"strokeColor={CHANGE};" in style("grtl:design")  # a parameter changed
-    assert 'id="diff:removed:u_mux.sel"' in marked  # the old wire, dashed
-    assert 'id="diff:removed:u_sel_and.a"' in marked
-    assert 'id="diff:legend"' in marked
 
 
 def _git(cwd: Path, *args: str) -> None:

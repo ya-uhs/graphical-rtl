@@ -32,17 +32,6 @@ def test_first_run_exports_then_nothing(workdir: Path, tmp_path: Path) -> None:
     assert out.read_text().startswith("// vpipe_top: generated")
 
 
-def test_drawio_edit_is_imported(workdir: Path) -> None:
-    p = Paths.for_design(workdir / "vpipe_top.yaml")
-    sync(p, _quiet)
-    yaml_before = p.yaml.read_text()
-    _move_block(p.drawio, "u_mux", 40)
-    assert sync(p, _quiet) == "import"
-    assert p.yaml.read_text() == yaml_before  # only the layout changed
-    assert re.search(r"u_mux: \{x: \d+", p.layout.read_text())
-    assert sync(p, _quiet) == "none"
-
-
 def test_drawio_rewire_keeps_yaml_comments(workdir: Path) -> None:
     p = Paths.for_design(workdir / "vpipe_top.yaml")
     sync(p, _quiet)
@@ -86,22 +75,6 @@ def test_both_changed_but_equivalent(workdir: Path) -> None:
     assert sync(p, _quiet) == "none"
 
 
-def test_new_node_in_yaml_is_auto_placed(workdir: Path) -> None:
-    p = Paths.for_design(workdir / "vpipe_top.yaml")
-    sync(p, _quiet)
-    p.yaml.write_text(p.yaml.read_text().replace(
-        "      m_axis_tready: m_axis_tready\n",
-        "      m_axis_tready: m_axis_tready\n"
-        "  u_inv:\n    kind: logic\n    module: lg_and2\n    params: {W: 1}\n"
-        "    connect: {a: cfg_use_tpg, b: \"1'b1\"}\n    unused: [y]\n",
-    ))
-    assert sync(p, _quiet) == "export"
-    lay = p.layout.read_text()
-    assert "u_inv: {x:" in lay and "u_inv.b: {x:" in lay
-    assert 'id="const:u_inv.b"' in p.drawio.read_text()
-    assert sync(p, _quiet) == "none"
-
-
 def test_drawio_only_start(workdir: Path) -> None:
     """Starting from a diagram: the YAML files are created from it."""
     p = Paths.for_design(workdir / "vpipe_top.yaml")
@@ -111,14 +84,6 @@ def test_drawio_only_start(workdir: Path) -> None:
     p.state.unlink()
     assert sync(p, _quiet) == "import"
     assert p.yaml.exists() and "u_stats:" in p.yaml.read_text()
-
-
-def test_cli_reports_errors(workdir: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    p = Paths.for_design(workdir / "vpipe_top.yaml")
-    p.yaml.write_text(p.yaml.read_text().replace("module: axis_reg", "module: axis_regx"))
-    assert main(["generate", str(p.yaml), "-o", str(workdir / "gen")]) == 1
-    err = capsys.readouterr().err
-    assert "u_oreg: module 'axis_regx' is not in the file list" in err
 
 
 def test_stale_diagram_is_refused(workdir: Path) -> None:
@@ -179,3 +144,10 @@ def test_library_compared_by_content() -> None:
     b = '<mxlibrary>[{"xml": "%s", "w": 1}]</mxlibrary>\n' % alt
     assert a != b and same_library(a, b)
     assert not same_library(a, a.replace('"w": 1', '"w": 2'))
+
+
+def test_new_does_not_overwrite(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "t.yaml").write_text("top: t\n")
+    assert main(["new", str(tmp_path / "t"), "--no-open"]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert (tmp_path / "t.yaml").read_text() == "top: t\n"

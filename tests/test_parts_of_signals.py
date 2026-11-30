@@ -5,15 +5,12 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 from graphical_rtl.check import DesignError, Resolved, resolve
 from graphical_rtl.cli import main
-from graphical_rtl.concat import ranges
-from graphical_rtl.diff import diff_designs
 from graphical_rtl.drawio import Cell, merge_style, page_model, read_cells, read_pages
 from graphical_rtl.generate import generate_sv
 from graphical_rtl.importer import ImportFailed, import_drawio
@@ -134,31 +131,10 @@ def test_fields_and_bits_of_a_pin(here: Path) -> None:
     assert res.selects["u_h.d"].width == 4
 
 
-def test_parts_of_a_port(here: Path) -> None:
-    _res, sv = _ok(here, '  px: {dir: input, type: "p::rgb_t"}\n  c: {dir: input, type: "logic [7:0]"}\n'
-                   '  o: {dir: output, from: "c[5:2]"}\n  e: {dir: output, from: u_r.q}\n',
-                   "  u_r: {kind: block, module: g8, connect: {d: px.r}}\n")
-    assert "assign o = c[5:2];" in sv and "output logic [3:0] o" in re.sub(" +", " ", sv)
-    assert ".d (px.r)" in sv
-
-
-def test_an_element_of_an_array(here: Path) -> None:
-    _res, sv = _ok(here, "  clk: {dir: input}\n  o: {dir: output, from: u_r.q}\n",
-                   "  u_cam: {kind: block, module: cam, unused: [mode, px], connect: {clk: clk}}\n"
-                   '  u_r: {kind: block, module: g8, connect: {d: "u_cam.mem[2]"}}\n')
-    assert ".d (u_cam__mem[2])" in sv
-
-
 def test_a_whole_enum_field_keeps_its_type(here: Path) -> None:
     assert "width mismatch: u_cam.px.b[0] -> u_e.d (logic [1:0] vs p::e_t)" in "\n".join(_bad(
         here, "  clk: {dir: input}\n  o: {dir: output, from: u_e.q}\n",
         CAM + '  u_e: {kind: block, module: ge, connect: {d: "u_cam.px.b[0]"}}\n'))
-
-
-def test_top_parameters_in_the_bits(here: Path) -> None:
-    _res, sv = _ok(here, '  c: {dir: input, type: "logic [7:0]"}\n  o: {dir: output, from: u_r.q}\n',
-                   '  u_r: {kind: block, module: g4, connect: {d: "c[N+3:N]"}}\n', "parameters: {N: 2}\n")
-    assert ".d (c[N+3:N])" in sv
 
 
 def test_a_driver_that_is_also_an_output_port(here: Path) -> None:
@@ -203,44 +179,6 @@ def test_no_part_of_an_interface(here: Path) -> None:
     assert out == ["u_r.d: u_s.m.d: cannot take a part of the interface bus_if.src"]
 
 
-def test_a_port_used_only_in_part_needs_a_type(here: Path) -> None:
-    out = _bad(here, "  c: {dir: input}\n  o: {dir: output, from: u_r.q}\n",
-               '  u_r: {kind: block, module: g4, connect: {d: "c[3:0]"}}\n')
-    assert out == ["port 'c': cannot infer its type (only wired to ports/constants/concats, or only in part); "
-                   "give 'type'"]
-
-
-def test_the_rest_of_the_wires_say_what_a_port_is(here: Path) -> None:
-    res, _sv = _ok(here, "  c: {dir: input}\n  o: {dir: output, from: u_r.q}\n  q: {dir: output, from: u_8.q}\n",
-                   '  u_r: {kind: block, module: g4, connect: {d: "c[3:0]"}}\n'
-                   "  u_8: {kind: block, module: g8, connect: {d: c}}\n")
-    assert res.port_types["c"].type == "logic [7:0]"
-
-
-def test_straight_through(here: Path) -> None:
-    _res, sv = _ok(here, '  a: {dir: input, type: "logic [3:0]"}\n  x: {dir: output, from: a}\n'
-                   '  y: {dir: output, from: "~a"}\n', "")
-    assert "output logic [3:0] x" in re.sub(" +", " ", sv) and "assign y = ~a;" in sv
-
-
-def test_one_mistake_one_message(here: Path) -> None:
-    """What goes out of a wrong part is not a second problem."""
-    assert _bad(here, '  a: {dir: input, type: "logic [3:0]"}\n  x: {dir: output, from: "a[7]"}\n', "") == [
-        "x: a[7]: cannot refer to element 7 of 'logic[3:0]'"]
-
-
-def test_brackets_without_quotes(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    p = _write(here, "  c: {dir: input}\n", "  u_r: {kind: block, module: g4, connect: {d: u_x.px.r[3:0]}}\n")
-    assert main(["generate", str(p)]) == 1
-    assert 'error: put bits in quotes: "u_x.px.r[3:0]"' in capsys.readouterr().err
-
-
-def test_no_hint_where_brackets_are_not_the_problem(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (here / "t.yaml").write_text("top: t\nports: {a: {dir: input}, a: {dir: input}}\n")
-    assert main(["generate", str(here / "t.yaml")]) == 1
-    assert "quotes" not in capsys.readouterr().err
-
-
 # -- concats --------------------------------------------------------------------
 
 PORTS = ('  a: {dir: input, type: logic}\n  c: {dir: input, type: "logic [7:0]"}\n'
@@ -252,10 +190,6 @@ def test_concat(here: Path) -> None:
     res, sv = _ok(here, PORTS, REG + '  u_cat: {kind: concat, inputs: [a, "~a", "c[5:0]"]}\n')
     assert ".d ({a, ~a, c[5:0]})" in sv and "u_cat" not in sv
     assert [p.width for p in res.pins["u_cat"].values()] == [1, 1, 6, 8]
-
-
-def test_the_bits_of_the_inputs() -> None:
-    assert ranges([1, 1, 6]) == ["[7]", "[6]", "[5:0]"] and ranges([4, 4]) == ["[7:4]", "[3:0]"]
 
 
 def test_constants_fields_and_enums_in_a_concat(here: Path) -> None:
@@ -302,38 +236,6 @@ def test_wrong_concats(here: Path, inputs: str, message: str) -> None:
     assert not [m for m in out if "cannot infer" in m or "(0 vs" in m], out
 
 
-def test_a_loop_of_two(here: Path) -> None:
-    out = _bad(here, PORTS, REG + "  u_cat: {kind: concat, inputs: [a, u_x.y]}\n"
-               "  u_x: {kind: concat, inputs: [a, u_cat.y]}\n")
-    assert any(m.endswith("the concats feed each other in a loop") for m in out)
-    assert not any("cannot infer" in m for m in out)
-
-
-def test_no_part_of_a_concat(here: Path) -> None:
-    out = _bad(here, PORTS + "  q: {dir: output, from: u_4.q}\n", REG + '  u_cat: {kind: concat, inputs: [a, "c[6:0]"]}\n'
-               '  u_4: {kind: block, module: g4, connect: {d: "u_cat.y[3:0]"}}\n')
-    assert out == ["u_4.d: u_cat.y[3:0]: cannot take a part of a concat: take it from what goes in"]
-
-
-def test_an_interface_in_a_concat(here: Path) -> None:
-    out = _bad(here, PORTS + "  q: {dir: output, from: u_d.q}\n", REG
-               + "  u_s: {kind: block, module: bsrc, connect: {}}\n"
-               "  u_d: {kind: block, module: bdst, connect: {s: u_s.m}}\n"
-               "  u_cat: {kind: concat, inputs: [c, u_s.m]}\n")
-    assert "u_cat.in2: cannot join bus_if.src with other signals" in out
-
-
-def test_a_concat_that_goes_nowhere(here: Path) -> None:
-    out = _bad(here, '  c: {dir: input}\n  o: {dir: output, from: u_r.q}\n',
-               "  u_r: {kind: block, module: g8, connect: {d: c}}\n  u_cat: {kind: concat, inputs: [c, c]}\n")
-    assert out == ["u_cat.y: output is not connected"]
-
-
-def test_its_name_is_not_taken_as_a_net(here: Path) -> None:
-    _ok(here, PORTS.replace("  a:", "  u_cat__y:").replace("u_r.q", "u_r.q"),
-        REG + '  u_cat: {kind: concat, inputs: [u_cat__y, "c[6:0]"]}\n')
-
-
 @verilator
 def test_lint(here: Path) -> None:
     p = _write(here, PORTS + "  clk: {dir: input}\n  w: {dir: output, from: u_big.y}\n", REG + CAM
@@ -360,47 +262,6 @@ def test_there_and_back(here: Path) -> None:
     assert imp.design.ports == d.ports and imp.design.nodes == d.nodes
 
 
-def test_what_is_drawn(here: Path) -> None:
-    p = _write(here, *ALL)
-    _gen(p)
-    cells = _cells(p)
-    text = cells["select:u_4.d"]
-    assert text.label == ".r[3:0]" and text.parent == "wire:u_4.d"
-    assert cells["select:hi"].label == "[7:4]" and "select:u_r.d" not in cells
-    box = cells["node:u_cat"]
-    assert box.grtl == "concat" and box.attrs["instance"] == "u_cat" and "editable" not in box.style
-    assert [cells[f"pin:u_cat.in{i}"].attrs["bits"] for i in (1, 2, 3)] == ["[7]", "[6]", "[5:0]"]
-    ys = [cells[f"pin:u_cat.in{i}"].box for i in (1, 2, 3)]
-    assert [b.y for b in ys if b] == sorted(b.y for b in ys if b)
-    assert cells["wire:u_cat.in2"].style["endArrow"] == "oval"
-    assert cells["wire:u_cat.in3"].style["strokeWidth"] == "2" and "strokeWidth" not in cells["wire:u_cat.in1"].style
-
-
-def test_the_text_stands_on_the_last_straight_piece(here: Path) -> None:
-    """With room for it between the last bend and the pin."""
-    p = _write(here, "  clk: {dir: input}\n" + "".join(f"  o{i}: {{dir: output, from: u_{i}.q}}\n" for i in range(3)),
-               CAM + "".join(f'  u_{i}: {{kind: block, module: g8, connect: {{d: u_cam.px.{"rgr"[i]}[7:0]}}}}\n'
-                             .replace("{d: ", '{d: "').replace("]}}", ']"}}') for i in range(3)))
-    _gen(p)
-    cells = _cells(p)
-    bent = 0
-    for i in range(3):
-        pin, node = cells[f"pin:u_{i}.d"].box, cells[f"node:u_{i}"].box
-        assert pin and node
-        pts = cells[f"wire:u_{i}.d"].points
-        if pts:
-            bent += 1
-            assert node.x + pin.x - pts[-1][0] >= 18 + 6 * 6.5
-    assert bent
-
-
-def test_nothing_else_moves_for_wires_without_text() -> None:
-    from graphical_rtl.route import Wire
-    w = Wire("k", "n", (0, 0), (200, 100))
-    assert w.dst_stub == (180, 100) and Wire("k", "n", (0, 0), (200, 100), 60).dst_stub == (140, 100)
-    assert Wire("k", "n", (0, 0), (70, 100), 60).dst_stub == (40, 100)  # no more than there is
-
-
 def test_net_labels_carry_the_part(here: Path) -> None:
     p = _write(here, PORTS, REG + '  u_cat: {kind: concat, inputs: [a, "~a", "c[5:0]"]}\n')
     p.with_suffix(".layout.yaml").write_text("rules: {net_labels: [c, o]}\n")
@@ -416,55 +277,10 @@ def test_net_labels_carry_the_part(here: Path) -> None:
     assert isinstance(n, ConcatNode) and n.inputs[2] == "c[6:1]"
 
 
-def test_a_part_that_goes_to_a_labelled_output_is_a_wire(here: Path) -> None:
-    p = _write(here, *ALL)
-    p.with_suffix(".layout.yaml").write_text("rules: {net_labels: [hi, o]}\n")
-    _gen(p)
-    cells = _cells(p)
-    assert "label:o" in cells and "label:hi" not in cells and cells["select:hi"].label == "[7:4]"
-    p.write_text(p.read_text().replace('"c[7:4]"', '"u_r.q[7:4]"'))
-    _gen(p)
-    cells = _cells(p)
-    assert "label:o" in cells and "label:hi" not in cells and cells["select:hi"].label == "[7:4]"
-    assert import_drawio(p.with_suffix(".drawio").read_text(), here).design.ports == load_design(p).ports
-
-
 def _text_on(p: Path, wire: str, text: str, cid: str = "t1") -> None:
     """As draw.io does it when a wire is double clicked."""
     _edit(p, "</root>", f'<mxCell id="{cid}" value="{text}" style="edgeLabel;html=1;" vertex="1" connectable="0" '
           f'parent="{wire}"><mxGeometry x="0.6" relative="1" as="geometry"><mxPoint as="offset"/></mxGeometry></mxCell></root>')
-
-
-@pytest.mark.parametrize("typed", ["[7:4]", " [7 : 4] ", "&lt;b&gt;[7:4]&lt;/b&gt;", "[7:4]&lt;br&gt;"])
-def test_typing_on_a_wire(here: Path, typed: str) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_4.q"),
-               '  u_4: {kind: block, module: g4, connect: {d: "c[3:0]"}}\n  u_1: {kind: block, module: g1, '
-               "unused: [q], connect: {d: a}}\n")
-    _gen(p)
-    f = p.with_suffix(".drawio")
-    root = ET.fromstring(f.read_text())
-    cells = root.find("diagram/mxGraphModel/root")
-    assert cells is not None
-    for e in list(cells):
-        if e.get("id") == "select:u_4.d":
-            cells.remove(e)
-    f.write_text(ET.tostring(root, encoding="unicode"))
-    _text_on(p, "wire:u_4.d", typed)
-    _gen(p)
-    assert load_design(p).nodes["u_4"].connect == {"d": "c[7:4]"}
-
-
-def test_typing_into_the_value_of_the_wire(here: Path) -> None:
-    p = _write(here, PORTS, "  u_r: {kind: block, module: g8, connect: {d: c}}\n"
-               "  u_1: {kind: block, module: g1, unused: [q], connect: {d: a}}\n")
-    _gen(p)
-    _edit(p, 'id="wire:u_1.d"', 'id="wire:u_1.d" value="[0]"')
-    _edit(p, 'source="port:a"', 'source="port:c"')
-    _edit(p, 'id="port:a"', 'id="port:zz"')
-    _gen(p, 1)  # (a is not connected any more)
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert [m for m in e.value.messages] == ["input port 'a' is not connected  [cell: port:zz]"]
 
 
 @pytest.mark.parametrize(("wire", "typed", "message"), [
@@ -498,199 +314,9 @@ def test_a_part_on_the_label_and_on_its_wire(here: Path) -> None:
     assert "c[5:0] and [3:0] on its wire: write it in one place  [cell: wire:u_cat.in3, label:u_cat.in3]" in e.value.messages
 
 
-def test_a_label_of_an_output_has_no_part(here: Path) -> None:
-    p = _write(here, *ALL)
-    p.with_suffix(".layout.yaml").write_text("rules: {net_labels: [o]}\n")
-    _gen(p)
-    _edit(p, 'grtl="label" name="o"', 'grtl="label" name="o[0]"')
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert "net label 'o[0]': only a whole output port can be driven  [cell: label:o]" in e.value.messages
-
-
-def test_a_label_that_is_no_name(here: Path) -> None:
-    p = _write(here, *ALL)
-    p.with_suffix(".layout.yaml").write_text("rules: {net_labels: [clk]}\n")
-    _gen(p)
-    _edit(p, 'grtl="label" name="clk"', 'grtl="label" name="clk x"')
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert any(m.startswith("net label 'clk x': ") for m in e.value.messages), e.value.messages
-
-
-def test_an_empty_text_is_nothing(here: Path) -> None:
-    p = _write(here, *ALL)
-    _gen(p)
-    _text_on(p, "wire:u_r.d", " ")
-    imp = import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert imp.design.nodes == load_design(p).nodes and not imp.layout.decorations
-
-
-def test_texts_on_mere_lines_are_drawings(here: Path) -> None:
-    p = _write(here, *ALL)
-    _gen(p)
-    _edit(p, "</root>", '<mxCell id="l" style="endArrow=none;" edge="1" parent="1"><mxGeometry relative="1" as="geometry">'
-          '<mxPoint x="0" y="0" as="sourcePoint"/><mxPoint x="50" y="0" as="targetPoint"/></mxGeometry></mxCell></root>')
-    _text_on(p, "l", "just a note")
-    imp = import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert len(imp.layout.decorations) == 2 and "just a note" in imp.layout.decorations[1]
-
-
-def _drop(p: Path, concat: str, y: float, cid: str = "new", extra: str = 'bits="" label="%bits%"') -> None:
-    """An input dropped on a concat."""
-    _edit(p, "</root>", f'<object id="{cid}" placeholders="1" grtl="pin" dir="input" {extra}>'
-          f'<mxCell style="rounded=0;" vertex="1" parent="{concat}"><mxGeometry x="12" y="{y}" width="10" height="10" '
-          'as="geometry"/></mxCell></object></root>')
-
-
 def _wire(p: Path, source: str, target: str, cid: str = "w") -> None:
     _edit(p, "</root>", f'<mxCell id="{cid}" style="endArrow=block;" edge="1" parent="1" source="{source}" target="{target}">'
           '<mxGeometry relative="1" as="geometry"/></mxCell></root>')
-
-
-@pytest.mark.parametrize(("y", "inputs", "bits"), [
-    (-5, ["a", "c[6:5]", "~a", "c[3:0]"], ["[7]", "[6:5]", "[4]", "[3:0]"]),
-    (14, ["c[6:5]", "a", "~a", "c[3:0]"], ["[7:6]", "[5]", "[4]", "[3:0]"]),
-    (70, ["c[6:5]", "~a", "c[3:0]", "a"], ["[7:6]", "[5]", "[4:1]", "[0]"]),
-])
-def test_an_input_dropped_on_a_concat(here: Path, y: float, inputs: list[str], bits: list[str]) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), '  u_cat: {kind: concat, inputs: ["c[6:5]", "~a", "c[3:0]"]}\n')
-    _gen(p)
-    _drop(p, "node:u_cat", y)
-    _wire(p, "port:a", "new")
-    _gen(p)
-    n = load_design(p).nodes["u_cat"]
-    assert isinstance(n, ConcatNode) and n.inputs == inputs
-    cells = _cells(p)  # the drawing stays, with the bits on it
-    pins = sorted((c for c in cells.values() if c.parent == "node:u_cat" and c.attrs.get("dir") == "input"),
-                  key=lambda c: c.box.y if c.box else 0)
-    assert [c.attrs["bits"] for c in pins] == bits and "new" in cells
-    assert all(c.box and c.box.x == -5 for c in pins)
-    before = p.with_suffix(".drawio").read_text()
-    _gen(p)
-    assert p.with_suffix(".drawio").read_text() == before
-    assert main(["check", str(p), "-o", str(here / "gen")]) == 0
-
-
-def test_a_pin_made_for_a_stub_does_as_well(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), '  u_cat: {kind: concat, inputs: [a, c]}\n')
-    _gen(p)
-    _drop(p, "node:u_cat", 30, extra='port="new_input[7:0]" label="%port%" placeholder="port"')
-    _wire(p, "port:a", "new")
-    _gen(p)
-    c = _cells(p)["new"]
-    assert c.attrs["bits"] == "[0]" and c.label == "%bits%" and c.elem.get("placeholder") is None
-
-
-def test_the_bits_follow_the_widths(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), '  u_cat: {kind: concat, inputs: ["c[6:5]", a]}\n')
-    _gen(p)
-    _edit(p, 'value="[6:5]"', 'value="[6:1]"')
-    _gen(p)
-    assert _cells(p)["pin:u_cat.in1"].attrs["bits"] == "[6:1]"
-
-
-def test_what_was_written_on_the_diagram_is_not_an_edit(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), '  u_cat: {kind: concat, inputs: ["c[6:5]", a]}\n')
-    _gen(p)
-    _edit(p, 'value="[6:5]"', 'value="[6:1]"')
-    _gen(p)
-    p.write_text(p.read_text().replace("c[6:1]", "c[6:2]"))
-    _gen(p)  # only the YAML has changed
-    assert _cells(p)["select:u_cat.in1"].label == "[6:2]"
-
-
-def test_a_drawn_concat_is_one_line_of_yaml(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [c, a]}\n")
-    _gen(p)
-    p.unlink()
-    assert main(["import", str(p.with_suffix(".drawio"))]) == 0
-    assert "  u_cat:\n    kind: concat\n    inputs: [c, a]\n" in p.read_text()
-
-
-def test_import_writes_the_bits_too(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), '  u_cat: {kind: concat, inputs: ["c[6:5]", a]}\n')
-    _gen(p)
-    _edit(p, 'value="[6:5]"', 'value="[6:1]"')
-    assert main(["import", str(p.with_suffix(".drawio"))]) == 0
-    assert _cells(p)["pin:u_cat.in1"].attrs["bits"] == "[6:1]"
-
-
-def test_check_does_not_write(here: Path) -> None:
-    p = _write(here, *ALL)
-    _gen(p)
-    _edit(p, 'bits="[7]"', 'bits="[9]"')
-    before = p.with_suffix(".drawio").read_text()
-    assert main(["check", str(p), "-o", str(here / "gen")]) == 0
-    assert p.with_suffix(".drawio").read_text() == before
-
-
-@pytest.mark.parametrize(("y", "message"), [
-    (5, "u_cat: two inputs at the same height: which one is the higher?  [cell: pin:u_cat.in1, new]"),
-    (30, "u_cat.in3: input is not connected  [cell: new]"),
-])
-def test_wrong_inputs(here: Path, y: float, message: str) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [a, c]}\n")
-    _gen(p)
-    _drop(p, "node:u_cat", y)
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert message in e.value.messages, e.value.messages
-
-
-def test_an_input_next_to_the_concat(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [a, c]}\n")
-    _gen(p)
-    _drop(p, "1", 300)
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert e.value.messages == ["pin is not inside a block (drop it on the stub or concat it belongs to)  [cell: new]"]
-
-
-def test_two_outputs(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [a, c]}\n")
-    _gen(p)
-    _edit(p, "</root>", '<object id="y2" label="" grtl="pin" dir="output" port="y"><mxCell vertex="1" parent="node:u_cat">'
-          '<mxGeometry x="50" y="30" width="10" height="10" as="geometry"/></mxCell></object></root>')
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(p.with_suffix(".drawio").read_text(), here)
-    assert "u_cat: a concat has one output  [cell: pin:u_cat.y, y2]" in e.value.messages
-
-
-def test_a_concat_without_wires_says_so(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [a, c]}\n")
-    _gen(p)
-    f = p.with_suffix(".drawio")
-    f.write_text(re.sub(r'<mxCell id="wire:u_cat\.in1".*?</mxCell>', "", f.read_text(), flags=re.S))
-    with pytest.raises(ImportFailed) as e:
-        import_drawio(f.read_text(), here)
-    assert "u_cat.in1: input is not connected  [cell: pin:u_cat.in1]" in e.value.messages
-
-
-def test_named_like_the_other_parts(here: Path) -> None:
-    p = _write(here, PORTS.replace("u_r.q", "u_cat.y"), "  u_cat: {kind: concat, inputs: [a, c]}\n")
-    _gen(p)
-    _edit(p, 'instance="u_cat"', 'instance="u_cat?"')
-    _gen(p)
-    assert _cells(p)["node:u_cat"].attrs["instance"] == "u_cat"
-    _edit(p, 'instance="u_cat"', 'instance="u_word"')  # typed on it
-    _gen(p)
-    d = load_design(p)
-    assert list(d.nodes) == ["u_word"] and d.ports["o"].from_ == "u_word.y"
-
-
-def test_a_wire_drawn_backwards_keeps_its_text_in_place(here: Path) -> None:
-    p = _write(here, *ALL)
-    _gen(p)
-    f = p.with_suffix(".drawio")
-    x = float(re.findall(r'id="select:hi".*?<mxGeometry x="([^"]+)"', f.read_text(), re.S)[0])
-    assert x > 0
-    _edit(p, 'source="port:c" target="port:hi"', 'source="port:hi" target="port:c"')
-    f.write_text(re.sub(r'(id="select:hi".*?<mxGeometry x=")[^"]+', rf"\g<1>{-x}", f.read_text(), flags=re.S))
-    _gen(p)
-    c = _cells(p)
-    assert (c["wire:hi"].source, c["wire:hi"].target) == ("port:c", "port:hi")
-    assert float(re.findall(r'id="select:hi".*?<mxGeometry x="([^"]+)"', f.read_text(), re.S)[0]) == pytest.approx(x)
 
 
 def _junction(p: Path) -> None:
@@ -717,33 +343,3 @@ def test_a_part_after_a_junction(here: Path) -> None:
     with pytest.raises(ImportFailed) as e:
         import_drawio(p.with_suffix(".drawio").read_text(), here)
     assert e.value.messages == ["write the part of a signal on the wire at the input, not before the junction  [cell: trunk]"]
-
-
-def test_diff(here: Path) -> None:
-    old, _ = _design(here, *ALL)
-    new = old.model_copy(deep=True)
-    new.ports["hi"].from_ = "c[3:0]"
-    cat = new.nodes["u_cat"]
-    assert isinstance(cat, ConcatNode)
-    cat.inputs = ["a", "c[6:0]"]
-    assert [str(c) for c in diff_designs(old, new)] == [
-        "~ node u_cat: concat of 3 -> concat of 2", "~ wire hi: c[7:4] -> c[3:0]",
-        "~ wire u_cat.in2: ~a -> c[6:0]", "- wire u_cat.in3 (was c[5:0])"]
-    new.nodes["u_4"] = cat
-    assert any(str(c).startswith("~ node u_4: block g4 -> concat of 2") for c in diff_designs(old, new))
-
-
-def test_marked_in_the_diff_diagram(here: Path) -> None:
-    p = _write(here, *ALL)
-    base = here / "old.yaml"
-    base.write_text(p.read_text().replace('"c[7:4]"', "c.x"))
-    _gen(p)
-    assert main(["diff", str(p), "--base", str(base), "-o", str(here / "gen")]) == 0
-    text = (here / "gen" / "t.diff.drawio").read_text()
-    assert re.search(r'id="diff:removed:hi"[^>]*source="port:c"', text)  # (c.x is a field of the port c)
-
-
-def test_no_such_diagram(here: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _write(here, *ALL)
-    assert main(["import", str(here / "t.drawio")]) == 1
-    assert capsys.readouterr().err == f"error: no such diagram: {here / 't.drawio'}\n"

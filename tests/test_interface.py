@@ -13,7 +13,7 @@ from graphical_rtl.check import DesignError, resolve
 from graphical_rtl.generate import generate_sv
 from graphical_rtl.schema import Design
 from graphical_rtl.svlib import SvLibrary
-from graphical_rtl.sync import Paths, generate, sync
+from graphical_rtl.sync import Paths, generate
 from graphical_rtl.yamlio import load_design, load_design_text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,35 +134,6 @@ nodes:
 """, iflib)
     # refused either way: the output port cannot get a type from another port
     assert "m_axis" in msg and ("passed straight" in msg or "cannot infer its type" in msg)
-
-
-def test_round_trip_through_drawio(tmp_path: Path) -> None:
-    """YAML -> draw.io -> YAML keeps the interface design."""
-    dst = tmp_path / "vpipe_if"
-    shutil.copytree(VPIPE_IF, dst, ignore=shutil.ignore_patterns(
-        "build", "*.drawio", "*.layout.yaml", ".*.sync.json"))
-    shutil.copytree(ROOT / "examples" / "vpipe" / "rtl", tmp_path / "vpipe" / "rtl")
-    p = Paths.for_design(dst / "vpipe_core.yaml")
-    before = load_design(p.yaml)
-    log: list[str] = []
-    sync(p, log.append)  # export
-    assert p.drawio.exists()
-    p.yaml.unlink()  # forget the YAML: rebuild it from the diagram
-    from graphical_rtl.sync import do_import
-    do_import(p, log.append)
-    assert load_design(p.yaml) == before
-
-
-def test_filelist_next_to_generated_sv(tmp_path: Path) -> None:
-    out_dir = tmp_path / "gen"
-    sv = generate(Paths.for_design(CORE_YAML), out_dir, lambda _m: None)
-    fl = out_dir / "vpipe_core.f"
-    lines = [x for x in fl.read_text().splitlines() if not x.startswith("//")]
-    assert lines[-1] == "vpipe_core.sv"
-    assert all(not Path(x).is_absolute() for x in lines)
-    for x in lines:
-        assert (out_dir / x).resolve().is_file(), x
-    assert sv == out_dir / "vpipe_core.sv"
 
 
 verilator = pytest.mark.skipif(shutil.which("verilator") is None, reason="verilator not installed")

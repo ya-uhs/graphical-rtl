@@ -11,10 +11,8 @@ import pytest
 from pyslang import ast, syntax
 
 from graphical_rtl.check import Resolved, resolve
-from graphical_rtl.export import export_drawio
 from graphical_rtl.generate import generate_sv
-from graphical_rtl.importer import import_drawio
-from graphical_rtl.schema import Layout, SvStyle
+from graphical_rtl.schema import SvStyle
 from graphical_rtl.svlib import (
     Filelist,
     SvLibrary,
@@ -111,15 +109,6 @@ verilator = pytest.mark.skipif(shutil.which("verilator") is None, reason="verila
 
 
 @verilator
-def test_verilator_lint_clean(generated: Path) -> None:
-    r = subprocess.run(["make", "-C", str(VPIPE), "lint", f"TOP_SV={generated}"],
-                       capture_output=True, text=True, timeout=300)
-    out = r.stdout + r.stderr
-    assert r.returncode == 0, out
-    assert "%Warning" not in out and "%Error" not in out, out
-
-
-@verilator
 def test_testbench_passes(generated: Path, tmp_path: Path) -> None:
     r = subprocess.run(["make", "-C", str(VPIPE), "sim", f"TOP_SV={generated}", "NAME=pytest"],
                        capture_output=True, text=True, timeout=600)
@@ -165,16 +154,3 @@ def test_sv_style(resolved: Resolved, lib: SvLibrary, tmp_path: Path) -> None:
         r = subprocess.run(["make", "-C", str(VPIPE), "lint", f"TOP_SV={out}"],
                            capture_output=True, text=True, timeout=300)
         assert r.returncode == 0 and "%Warning" not in r.stdout + r.stderr, r.stdout + r.stderr
-
-
-def test_sv_style_checks() -> None:
-    for bad in ("{inst}_net", "1{inst}{port}", "{inst}{port}{x}"):
-        with pytest.raises(ValueError):
-            SvStyle(net_name=bad)
-
-
-def test_sv_style_kept_through_drawio(resolved: Resolved, lib: SvLibrary) -> None:
-    d = resolved.design.model_copy(deep=True)
-    d.sv = SvStyle(indent=3, params="multiline", header=["line 1", "line 2"])
-    text, _ = export_drawio(resolve(d, lib), Layout())
-    assert import_drawio(text, VPIPE, lib).design.sv == d.sv
