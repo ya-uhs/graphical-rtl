@@ -1,6 +1,6 @@
 # Checks for every push / pull request:
 #   make check      YAML valid, diagram and library in step, SV compiles, Verilator lint
-#   make test       round trip, equivalence with the golden top, testbench
+#   make test       the logic, and the testbench on the generated top (draw.io itself: make e2e, not here)
 #   make typecheck  pyright
 # On pull requests, also a review diagram of what changed (artifact "review").
 name: check

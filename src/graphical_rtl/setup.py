@@ -20,7 +20,8 @@ import sys
 import threading
 import time
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
@@ -225,18 +226,24 @@ def _backup_dir() -> Path:
     return base / "graphical-rtl"
 
 
-def change_settings(exe: Path, log: Log, add: bool, profile: Path | None = None,
-                    backups: Path | None = None) -> bool:
-    """Start draw.io, put the library in (or take it out), close it. False: nothing to do."""
-    if is_running(exe, profile):
-        raise SyncError("draw.io is running: close it and try again")
+@contextmanager
+def drawio_window(exe: Path, profile: Path | None = None, file: Path | None = None) -> Generator[Page]:
+    """The window of a draw.io started for this, which is closed again afterwards."""
     args = [str(exe), "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1"]
-    if profile is not None:
-        args.append(f"--user-data-dir={profile}")
-    app = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                           text=True, errors="replace")
+    args += [f"--user-data-dir={profile}"] if profile else []
+    args += [str(file)] if file else []
+    app = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
     try:
-        return _change(app, log, add, backups or _backup_dir())
+        browser, page = _connect(app)
+        try:
+            yield page
+        finally:
+            page.close()
+            try:
+                browser.call("Browser.close")
+            except (SyncError, OSError):
+                pass
+            browser.close()
     finally:
         try:
             app.wait(timeout=10)
@@ -248,7 +255,7 @@ def change_settings(exe: Path, log: Log, add: bool, profile: Path | None = None,
                 app.kill()
 
 
-def _change(app: subprocess.Popen[str], log: Log, add: bool, backups: Path) -> bool:
+def _connect(app: subprocess.Popen[str]) -> tuple[Page, Page]:
     said: list[str] = []
 
     def listen() -> None:  # to the end, so that the app never waits for us to read
@@ -265,47 +272,46 @@ def _change(app: subprocess.Popen[str], log: Log, add: bool, backups: Path) -> b
     if not isinstance(url, str):
         raise SyncError(f"draw.io did not open a debugging connection. Register the parts {BY_HAND}")
     base = url.replace("ws://", "http://").split("/devtools/")[0]
-    browser = Page(url)
-    try:
-        def page() -> Json | None:
-            try:
-                with urllib.request.urlopen(f"{base}/json", timeout=5) as r:
-                    pages = cast(list[Json], json.loads(r.read()))
-            except OSError:
-                return None
-            return next((p for p in pages if p.get("type") == "page" and "index.html" in str(p.get("url"))), None)
 
-        found = _until(page, 30)
-        if not isinstance(found, dict):
-            raise SyncError(f"draw.io did not show a window. Register the parts {BY_HAND}")
-        p = Page(str(cast(Json, found)["webSocketDebuggerUrl"]))
+    def window() -> Json | None:
         try:
-            # Only once the app is up: it writes its own settings while starting.
-            if not _until(lambda: p.run("document.readyState === 'complete' && typeof App === 'function' && "
-                                        "!!document.querySelector('.geDiagramContainer, .geDialog')"), 30):
-                raise SyncError(f"draw.io did not start up. Register the parts {BY_HAND}")
-            time.sleep(1)
-            old = {k: p.get(k) for k in (CONFIG_KEY, SETTINGS_KEY)}
-            new = {CONFIG_KEY: merge_configuration(old[CONFIG_KEY], add),
-                   SETTINGS_KEY: merge_settings(old[SETTINGS_KEY], add)}
-            if all(_object(old[k]) == _object(new[k]) for k in new):
-                return False
-            backups.mkdir(parents=True, exist_ok=True)
-            keep = backups / f"drawio-settings-{time.strftime('%Y%m%d-%H%M%S')}.json"
-            keep.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
-            log(f"setup: draw.io's settings as they were: {keep}")
-            for k, v in new.items():
-                p.set(k, v)
-            time.sleep(1)  # localStorage is written out by another process
-        finally:
-            p.close()
-        return True
-    finally:
-        try:
-            browser.call("Browser.close")
-        except (SyncError, OSError):
-            pass
-        browser.close()
+            with urllib.request.urlopen(f"{base}/json", timeout=5) as r:
+                pages = cast(list[Json], json.loads(r.read()))
+        except OSError:
+            return None
+        return next((p for p in pages if p.get("type") == "page" and "index.html" in str(p.get("url"))), None)
+
+    found = _until(window, 30)
+    if not isinstance(found, dict):
+        raise SyncError(f"draw.io did not show a window. Register the parts {BY_HAND}")
+    page = Page(str(cast(Json, found)["webSocketDebuggerUrl"]))
+    # Only once the app is up: it writes its own settings while starting.
+    if not _until(lambda: page.run("document.readyState === 'complete' && typeof App === 'function' && "
+                                   "!!document.querySelector('.geDiagramContainer, .geDialog')"), 30):
+        raise SyncError(f"draw.io did not start up. Register the parts {BY_HAND}")
+    time.sleep(1)
+    return Page(url), page
+
+
+def change_settings(exe: Path, log: Log, add: bool, profile: Path | None = None,
+                    backups: Path | None = None) -> bool:
+    """Start draw.io, put the library in (or take it out), close it. False: nothing to do."""
+    if is_running(exe, profile):
+        raise SyncError("draw.io is running: close it and try again")
+    with drawio_window(exe, profile) as p:
+        old = {k: p.get(k) for k in (CONFIG_KEY, SETTINGS_KEY)}
+        new = {CONFIG_KEY: merge_configuration(old[CONFIG_KEY], add),
+               SETTINGS_KEY: merge_settings(old[SETTINGS_KEY], add)}
+        if all(_object(old[k]) == _object(new[k]) for k in new):
+            return False
+        keep = (backups or _backup_dir()) / f"drawio-settings-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        keep.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+        log(f"setup: draw.io's settings as they were: {keep}")
+        for k, v in new.items():
+            p.set(k, v)
+        time.sleep(1)  # localStorage is written out by another process
+    return True
 
 
 def run_setup(log: Log, remove: bool = False, profile: Path | None = None, backups: Path | None = None) -> None:

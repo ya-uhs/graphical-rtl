@@ -7,7 +7,8 @@
 #   make diff       changes since REV (default HEAD): list + gen/<top>.diff.drawio/.png for review
 #   make check      for CI: YAML valid, diagram/library in step, SV compiles, Verilator lint
 #   make library    draw.io shape library from the SV modules (<top>.lib.xml)
-#   make test / typecheck
+#   make test / typecheck   the logic (what CI runs)
+#   make e2e                draw.io operated with mouse and keyboard, in a profile of its own (about 6 minutes)
 DESIGN ?= examples/vpipe/vpipe_top.yaml
 GEN    ?= gen
 GRTL   ?= uv run grtl
@@ -45,6 +46,9 @@ check:
 test:
 	uv run pytest -q
 
+e2e:
+	uv run pytest e2e -q
+
 typecheck:
 	uv run pyright
 
@@ -52,4 +56,4 @@ clean:
 	rm -rf $(GEN)
 	$(MAKE) -C $(DIR) clean
 
-.PHONY: generate lint sim library tidy relayout diff check test typecheck clean
+.PHONY: generate lint sim library tidy relayout diff check test e2e typecheck clean

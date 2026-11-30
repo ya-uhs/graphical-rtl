@@ -168,7 +168,11 @@ make check                  # grtl check + lint
 make tidy / make relayout   # generate のあと export / export --relayout
 make test                   # pytest（往復一致・golden との接続一致・lint・TB を含む）
 make typecheck              # pyright (strict)
+make e2e                    # 本物の draw.io を、専用の設定でマウスとキーから操作する（約6分）
 ```
+
+`make test`（CI で動く）は論理だけを確かめる：YAML → SV、エラーにすべきもの、図との変換、編集を消さないこと。
+draw.io での操作と見た目は `make e2e` で確かめる。図に関わる変更は、コミットの前にこれを通す。
 
 対象は既定で vpipe。別の設計は `make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml` のように指定する。
 
