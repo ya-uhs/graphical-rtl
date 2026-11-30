@@ -16,7 +16,7 @@ nodes:
   u_sel_reg:
     kind: logic            # block | logic（将来 slice / concat / param ... を追加できる）
     module: lg_reg
-    params: {W: 1}         # 整数、トップのパラメータ名、SVリテラル、pkg::NAME
+    params: {W: 1}         # 整数、トップのパラメータ名とその式（"W*2"）、SVリテラル、pkg::NAME
     connect:               # 入力ピン → 駆動元。全入力ピンを書く
       clk: clk
       rst_n: rst_n
@@ -39,6 +39,26 @@ nodes:
 信号の一部だけを使う入力ポートは、幅が分からないので `type` を書く。SV ではその場に書かれる（`.d (u_cam__px.r)`）。
 
 線の ID は **入力側**（`<instance>.<port>`、出力ポートなら `<port>`）。1つの入力ピンの駆動元は1つだけ。
+
+### トップのパラメータで決まる幅
+
+下位のパラメータに、トップのパラメータ名かその式を渡すと、ポートとネットの幅もその式で書かれる。
+
+```yaml
+parameters: {W: 32}
+ports:
+  a: {dir: input}                              # logic [W-1:0]（つながるピンから決まる）
+  b: {dir: input, type: "logic [W/2-1:0]"}     # 自分で書いてもよい
+nodes:
+  u_fifo: {kind: block, module: fifo, params: {W: "W*2"}, connect: {din: u_cat.y}}
+  u_cat: {kind: concat, inputs: [a, a]}
+```
+
+- 今の値でたまたま幅が合うだけのつなぎ方はエラー。パラメータを別の値（2組）にしても幅が合うかを確かめている：
+  `u_g.d: width mismatch: a -> u_g.d (8 vs 9 bits when W = 9)`。試すのは 2 組なので、あらゆる値での一致を保証するものではない
+- 定数は `'0` か `'1`（幅の決まった定数は、幅が変わると合わなくなる）
+- ビットの範囲が別の値で外にはみ出すかどうかは調べない（`"a[N+3:N]"` の `N` の範囲は分からないため）
+- 下位の中だけで分かる名前（import した package の定数など）や、unpacked 配列の要素数で決まる型は、トップに書けないのでエラー
 
 ### 結合（concat）
 
@@ -65,7 +85,7 @@ nodes:
 - 未接続の入力ピン、使われていない出力ピン（`unused` に書けば可）、どこにもつながらない入力ポート
 - 幅の不一致（定数の幅を含む）。enum と unpacked 配列は型名の一致を要求
 - 型を決められない外部ポート（接続先のピンの型がばらばら → `type` を書く）
-- トップのパラメータで幅が変わるポート（MVP では未対応）
+- トップのパラメータの今の値でだけ合う幅（[上記](#トップのパラメータで決まる幅)）
 - インスタンス名・ポート名・生成するネット名（`<inst>__<port>`）の衝突、YAML のキー重複、未知のフィールド
 - SV interface の誤用（[下記](#sv-interface-ポート)）
 

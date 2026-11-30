@@ -86,10 +86,13 @@ def test_explicit_port_type(design: Design, lib: SvLibrary) -> None:
     resolve(d, lib)
 
 
-def test_width_from_top_parameter_rejected(design: Design, lib: SvLibrary) -> None:
+def test_width_from_top_parameter(design: Design, lib: SvLibrary) -> None:
+    """(more in test_param_widths.py)"""
     d = design.model_copy(deep=True)
     d.instances["u_mux"].params["DW"] = "H_ACTIVE"
-    assert "depends on a top-level parameter" in _errors(d, lib)
+    assert "u_mux.s1_axis_tdata: width mismatch: u_tpg.m_axis_tdata -> u_mux.s1_axis_tdata (24 vs 16 bits)" in _errors(d, lib)
+    d.parameters["H_ACTIVE"] = 24  # it happens to fit
+    assert "(24 vs 25 bits when H_ACTIVE = 25)" in _errors(d, lib)
 
 
 def test_name_clash(design: Design, lib: SvLibrary) -> None:

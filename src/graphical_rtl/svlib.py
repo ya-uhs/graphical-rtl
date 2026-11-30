@@ -18,6 +18,7 @@ import pyslang
 from pyslang import ast, parsing, syntax
 
 from .gates import Symbol, builtin_files, builtin_symbol
+from .schema import EXPR_RE, names_in, replace_names
 
 Direction = Literal["input", "output", "inout"]
 
@@ -47,6 +48,14 @@ class PortInfo:
     iface: IfaceRef | None = None
     # The type as the module declares it, where that depends on its parameters ("logic [DW-1:0]").
     declared: str = field(default="", compare=False)
+    # Where the type depends on top-level parameters: what it is for each of the values
+    # that were tried (first: as they are), (type, bits). `type` is then written in terms
+    # of the parameters.
+    at: tuple[tuple[str, int], ...] = field(default=(), compare=False)
+
+    def view(self, i: int) -> tuple[str, int]:
+        """(type, bits) for the i-th values of the top-level parameters."""
+        return self.at[i] if self.at else (self.full_type, self.width)
 
     @property
     def full_type(self) -> str:
@@ -190,7 +199,7 @@ def _declared(p: ast.PortSymbol, unpacked: str) -> str:
     body: Any = p.parentScope
     names = {x.name for x in cast(Iterable[ast.Symbol], body)
              if isinstance(x, ast.ParameterSymbol | ast.TypeParameterSymbol)} if body is not None else set[str]()
-    if not names & set(re.findall(r"\w+", written)):
+    if not names & set(names_in(written)):
         return ""
     if written.startswith(("[", "signed", "unsigned")):
         written = f"logic {written}"
@@ -266,6 +275,8 @@ class Elaboration:
     types: dict[str, PortInfo] = field(default_factory=dict[str, PortInfo])
     # (key or None, message)
     errors: list[tuple[str | None, str]] = field(default_factory=list[tuple[str | None, str]])
+    # Types of ports in terms of what the parameters of the instance were set to.
+    written: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
 
 
 PROBE = "__grtl_probe"
@@ -488,6 +499,7 @@ class SvLibrary:
             except SvError as e:
                 res.errors.append((f"node:{name}", str(e)))
             res.params[name] = _param_values(inst)
+            res.written[name] = _written(inst, instances[name].params, res.ports.get(name, []))
         if type_vars:
             for top in top_instances(comp):
                 if top.name != PROBE:
@@ -508,6 +520,12 @@ class SvLibrary:
                     width = t.bitstreamWidth if t.isUnpackedArray else t.bitWidth
                     res.types[key] = PortInfo(var, "inout", tname, width, unpacked, is_enum)
         return res
+
+    def measure(self, top_params: dict[str, int], signals: dict[str, PortInfo]) -> dict[str, PortInfo]:
+        """What types written in terms of the top-level parameters are for these values."""
+        e = self.elaborate(top_params, {}, {k: p.type for k, p in signals.items()})
+        bad = {k for k, _ in e.errors}
+        return {k: replace(t, unpacked=signals[k].unpacked) for k, t in e.types.items() if k not in bad}
 
     def select_types(self, top_params: dict[str, int], selects: dict[str, tuple[PortInfo, str]],
                      ) -> tuple[dict[str, PortInfo], dict[str, str]]:
@@ -579,6 +597,31 @@ def _param_values(inst: ast.InstanceSymbol) -> dict[str, str]:
         if isinstance(p, ast.ParameterSymbol):
             out[p.name] = str(p.value)
     return out
+
+
+def _written(inst: ast.InstanceSymbol, params: dict[str, str], ports: list[PortInfo]) -> dict[str, str]:
+    """The types of the ports as they can be written where the instance is: parameters
+    replaced by what they were set to, or by what they are calculated from."""
+    texts: dict[str, str] = {}  # of the parameters that were not set: what they are calculated from
+    for p in parameters(inst) + members(inst):
+        if p.name in texts:
+            continue
+        if isinstance(p, ast.ParameterSymbol):
+            dt: Any = p.declaredType
+            texts[p.name] = str(dt.initializerSyntax or p.value).strip()
+        elif isinstance(p, ast.TypeParameterSymbol):
+            texts[p.name] = str(p.syntax or "").partition("=")[2].strip()
+
+    done = {n: t if re.fullmatch(r"[\w:]+", t) or not EXPR_RE.fullmatch(t) else f"({t})" for n, t in params.items()}
+
+    def expand(text: str) -> str:
+        for n in names_in(text):
+            if n not in done and n in texts:
+                t = expand(texts[n])
+                done[n] = t if re.fullmatch(r"\w+", t) or not EXPR_RE.fullmatch(t) else f"({t})"
+        return replace_names(text, done)
+
+    return {p.name: expand(p.declared.removesuffix(p.unpacked).strip()) for p in ports if p.declared}
 
 
 def _interface_info(inst: ast.InstanceSymbol) -> InterfaceInfo:

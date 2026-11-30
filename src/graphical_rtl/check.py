@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import difflib
 import fnmatch
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .schema import (
     CONCAT_OUT,
+    EXPR_RE,
     PARAM_VALUE_RE,
     SV_KEYWORDS,
     ConcatNode,
@@ -23,6 +25,7 @@ from .schema import (
     PortRef,
     Source,
     is_ident,
+    names_in,
     parse_source,
     parse_stub_port,
     sink_of,
@@ -63,6 +66,8 @@ class Resolved:
     # Interface output pins ("u_x.m_axis"): parameters of the interface instance
     # declared for them in the top (interface parameter -> SV value).
     iface_params: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
+    # The values of the top-level parameters that were tried (first: as they are).
+    tries: list[dict[str, int]] = field(default_factory=list[dict[str, int]])
     # Wires that carry a part of a signal: sink -> type of that part.
     selects: dict[str, PortInfo] = field(default_factory=dict[str, PortInfo])
 
@@ -83,13 +88,35 @@ def driver_key(src: Source) -> str | None:
     return None
 
 
-def compatible(src: PortInfo, dst: PortInfo) -> bool:
-    if src.iface or dst.iface:
-        return (src.iface is not None and dst.iface is not None
-                and src.iface.interface == dst.iface.interface)
-    if src.unpacked or dst.unpacked or src.is_enum or dst.is_enum:
-        return src.full_type == dst.full_type
-    return src.width == dst.width
+def mismatch(src: PortInfo, dst: PortInfo, tries: list[dict[str, int]]) -> str:
+    """How two signals differ ("" if they go together), for any of the values of the
+    top-level parameters that were tried."""
+    exact = bool(src.unpacked or dst.unpacked or src.is_enum or dst.is_enum)
+    for i, values in enumerate(tries):
+        (st, sw), (dt, dw) = src.view(i), dst.view(i)
+        if not st or not dt:  # (these values make no sense here)
+            continue
+        if (st != dt) if exact else (sw != dw):
+            what = f"{sw} vs {dw} bits" if sw != dw else f"{st} vs {dt}"
+            return what if not i else f"{what} when {_values(values, src, dst)}"
+    return ""
+
+
+def _values(values: dict[str, int], *types: PortInfo) -> str:
+    """The values of the parameters that these types depend on."""
+    used = {n for t in types for n in names_in(t.type)} & set(values)
+    return ", ".join(f"{k} = {v}" for k, v in values.items() if k in used or not used)
+
+
+def width_expr(t: PortInfo) -> str:
+    """How many bits, in terms of the top-level parameters."""
+    if not t.at:
+        return str(t.width)
+    m = re.fullmatch(r"(?:logic|reg|bit)\s*\[(.+)-1:0\]", t.type)
+    if m is None or EXPR_RE.fullmatch(m.group(1)) is None:
+        return f"$bits({t.type})"
+    e = m.group(1)
+    return e if re.fullmatch(r"\w+|\([^()]*\)", e) else f"({e})"
 
 
 _FLIP: dict[Direction, Direction] = {"input": "output", "output": "input", "inout": "inout"}
@@ -111,6 +138,45 @@ def _norm_scalar(t: PortInfo) -> str:
 
 def vector(width: int) -> str:
     return "logic" if width == 1 else f"logic [{width - 1}:0]"
+
+
+def _joined(name: str, parts: list[PortInfo]) -> PortInfo:
+    """The output of a concat."""
+    total = sum(p.width for p in parts)
+    n = max(len(p.at) for p in parts)
+    if not n:
+        return PortInfo(name, "output", vector(total), total)
+    widths = [sum(p.view(i)[1] for p in parts) if all(p.view(i)[0] for p in parts) else 0 for i in range(n)]
+    terms = [width_expr(p) for p in parts]
+    fixed = sum(int(t) for t in terms if t.isdigit())
+    text = "+".join([*(t for t in terms if not t.isdigit()), *([str(fixed)] if fixed else [])])
+    return PortInfo(name, "output", f"logic [{text}-1:0]", total,
+                    at=tuple((vector(w), w) if w else ("", 0) for w in widths))
+
+
+def other_values(params: dict[str, int]) -> list[dict[str, int]]:
+    """Other values for the top-level parameters, such that two of them are never equal by
+    chance when they were (or differ by what they did)."""
+    return [{k: v + 1 + 2 * i for i, (k, v) in enumerate(params.items())},
+            {k: 2 * v + 8 * (i + 1) * (i + 1) for i, (k, v) in enumerate(params.items())}]
+
+
+def _seen(p: PortInfo | None) -> tuple[str, int]:
+    return (_norm_scalar(p), p.width) if p is not None and "<error>" not in p.type else ("", 0)
+
+
+def _select_text(t: PortInfo, select: str) -> str:
+    """The type of bits [A:B] in terms of the parameters."""
+    m = re.search(r"\[([^\[\]:]+):([^\[\]:]+)\]$", select)
+    if m is None:
+        return t.type
+    a, b = m.groups()
+    return f"logic [{a}:0]" if b == "0" else f"logic [({a})-({b}):0]"
+
+
+def _source_texts(design: Design) -> list[str]:
+    return [*(p.from_ for p in design.ports.values() if p.from_),
+            *(s for n in design.nodes.values() for s in n.connect.values())]
 
 
 def param_sv(value: int | str) -> str:
@@ -214,18 +280,15 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                     + did_you_mean(pname, [x.name for x in m.params]), f"node:{iname}")
                 continue
             text = param_sv(pval)
-            if not pi.is_type and not PARAM_VALUE_RE.fullmatch(text):
-                err(f"{iname}: parameter {pname}: '{text}' is not a literal or a top parameter",
+            if not pi.is_type and not PARAM_VALUE_RE.fullmatch(text) and (
+                    not EXPR_RE.fullmatch(text) or text.count("(") != text.count(")")):
+                err(f"{iname}: parameter {pname}: '{text}' is not a literal, a top parameter or a calculation",
                     f"node:{iname}")
                 continue
-            if (
-                not pi.is_type
-                and isinstance(pval, str)
-                and is_ident(pval)
-                and pval not in design.parameters
-            ):
-                err(f"{iname}: parameter {pname}: '{pval}' is not a top-level parameter",
-                    f"node:{iname}")
+            other = [n for n in names_in(text) if n not in design.parameters] if not pi.is_type else []
+            if other and not text.startswith('"'):
+                err(f"{iname}: parameter {pname}: '{other[0]}' is not a top-level parameter"
+                    + did_you_mean(other[0], design.parameters), f"node:{iname}")
                 continue
             params[pname] = text
         specs[iname] = InstSpec(node.module, params)
@@ -235,23 +298,31 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     for key, msg in elab.errors:
         err(f"{key.split(':', 1)[1] if key else 'elaboration'}: {msg}", *([key] if key else []))
 
-    # Port widths must not depend on top-level parameters (no parameter nodes yet):
-    # elaborate again with every top parameter changed and compare.
-    uses_top = {
-        n for n, s in specs.items()
-        if any(v in design.parameters for v in s.params.values())
-    }
-    if uses_top and not elab.errors:
-        alt = lib.elaborate({k: v + 1 for k, v in design.parameters.items()},
-                            {n: specs[n] for n in uses_top})
-        for n in uses_top:
-            if n in alt.ports and alt.ports[n] != elab.ports.get(n):
-                err(f"{n}: a port type depends on a top-level parameter "
-                    "(not supported yet: pass a literal value instead)", f"node:{n}")
+    # Types that depend on top-level parameters: also look at them with other values.
+    tops = set(design.parameters)
+    texts = [v for s in specs.values() for v in s.params.values()] + list(explicit.values())
+    texts += [t for t in _source_texts(design) if "[" in t]
+    tries = [design.parameters]
+    if tops and any(tops & set(names_in(t)) for t in texts):
+        tries += other_values(design.parameters)
+    elabs = [elab, *(lib.elaborate(v, specs, explicit) for v in tries[1:])]
+    pins: dict[str, dict[str, PortInfo]] = {}
+    for n, ps in elab.ports.items():
+        pins[n] = {p.name: p for p in ps}
+        for k, p in pins[n].items():
+            at = tuple(_seen(next((x for x in e.ports.get(n, []) if x.name == k), None)) for e in elabs)
+            if p.iface is None and len(set(at)) > 1:
+                pins[n][k] = replace(p, type=elab.written.get(n, {}).get(k, p.type), at=at)
+    # What was written in terms of the parameters has to be the same thing for all of them.
+    written = {f"{n}.{k}": p for n, ps in pins.items() for k, p in ps.items() if p.at}
+    if written:
+        probes = [lib.measure(v, written) for v in tries]
+        for key, p in written.items():
+            n = key.partition(".")[0]
+            if any(t and _seen(got.get(key))[0] != t for (t, _w), got in zip(p.at, probes)):
+                err(f"{key}: its type depends on a top-level parameter in a way that cannot be written in the top "
+                    f"('{p.type}'): pass a literal value instead", f"node:{n}")
 
-    pins: dict[str, dict[str, PortInfo]] = {
-        n: {p.name: p for p in ps} for n, ps in elab.ports.items()
-    }
     concats = {k: n for k, n in design.nodes.items() if isinstance(n, ConcatNode)}
     for iname, node in concats.items():  # how wide they are follows from what goes in
         if len(node.inputs) < 2:
@@ -362,7 +433,11 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         if port.type:
             t = elab.types.get(f"port:{pname}")
             if t is not None:
-                port_types[pname] = PortInfo(pname, port.dir, t.type, t.width, t.unpacked, t.is_enum)
+                at = tuple(_seen(e.types.get(f"port:{pname}")) for e in elabs)
+                # (in terms of the parameters, as it was given)
+                own = bool(tops & set(names_in(port.type)))
+                port_types[pname] = PortInfo(pname, port.dir, " ".join(port.type.split()) if own else t.type, t.width,
+                                             "" if own else t.unpacked, t.is_enum, at=at if len(set(at)) > 1 else ())
             return
         # (interface ports always take their type from the pins they are wired to)
         if not seen:
@@ -371,14 +446,16 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                     "in part); give 'type'", f"port:{pname}")
             return
         kinds = {_norm_scalar(t) for t in seen}
-        if len(kinds) != 1:
+        same = all(len({t.view(i) if t.at else (_norm_scalar(t), t.width) for t in seen} - {("", 0)}) < 2
+                   for i in range(len(tries)))
+        if not same:
             err(f"port '{pname}': connected pins have different types "
                 f"({', '.join(sorted(kinds))}); give 'type'", f"port:{pname}")
             return
-        t = seen[0]
+        t = min(seen, key=lambda t: len(t.type))  # the same in other words: the shortest
         tname = _norm_scalar(t) if not (t.unpacked or t.iface) else t.type
         port_types[pname] = PortInfo(pname, port.dir, tname, t.width, t.unpacked, t.is_enum,
-                                     t.iface)
+                                     t.iface, at=t.at)
 
     for pname, port in design.ports.items():
         if port.dir == "input":
@@ -403,7 +480,12 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
         else:
             wanted[sink] = (t, src.select)
     if wanted:
-        selects, wrong = lib.select_types(design.parameters, wanted)
+        found = [lib.select_types(v, wanted) for v in tries]
+        selects, wrong = found[0]
+        for sink, t in selects.items():
+            at = tuple(_seen(f.get(sink)) for f, _ in found)
+            if len(set(at)) > 1:
+                selects[sink] = replace(t, type=_select_text(t, sinks[sink].select), at=at)
         for sink, msg in wrong.items():
             err(f"{sink}: {sinks[sink]}: {msg}", f"wire:{sink}")
 
@@ -420,6 +502,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
     def join(name: str) -> None:
         state[name] = False
         total = 0
+        parts: list[PortInfo] = []
         for p in concats[name].pins:
             sink = sink_of(name, p)
             src = sinks.get(sink)
@@ -446,10 +529,12 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if not width:
                 total = -1
                 continue
-            pins[name][p] = PortInfo(p, "input", vector(width), width)
+            pins[name][p] = (PortInfo(p, "input", t.type, width, at=t.at) if t is not None and t.at
+                             else PortInfo(p, "input", vector(width), width))
+            parts.append(pins[name][p])
             total = total + width if total >= 0 else total
         if total > 0:
-            pins[name][CONCAT_OUT] = PortInfo(CONCAT_OUT, "output", vector(total), total)
+            pins[name][CONCAT_OUT] = _joined(CONCAT_OUT, parts)
         else:  # something is wrong with its inputs: nothing to say about what it drives
             del pins[name][CONCAT_OUT]
         state[name] = True
@@ -487,9 +572,13 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 continue
             if r.width is not None and (dst.is_enum or dst.unpacked):
                 err(f"{sink}: constant {r.text} cannot drive {dst.full_type}", f"wire:{sink}")
-            elif r.width is not None and r.width != dst.width:
-                err(f"{sink}: width mismatch: constant {r.text} is {r.width} bits, "
-                    f"{sink} is {dst.width} bits", f"wire:{sink}")
+            elif r.width is not None:
+                what = mismatch(PortInfo("", "output", "", r.width, at=(("const", r.width),) * len(tries)),
+                                replace(dst, is_enum=False), tries)
+                if what:
+                    err(f"{sink}: width mismatch: constant {r.text} is {r.width} bits, "
+                        + (f"{sink} is {dst.width} bits" if r.width != dst.width else
+                           f"{sink} is not ({what}); '0 and '1 fit any width"), f"wire:{sink}")
             continue
         s = type_of(sink)
         if s is None:
@@ -510,9 +599,7 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             continue
         if src.invert and (s.is_enum or s.unpacked):
             err(f"{sink}: cannot invert {s.full_type}", f"wire:{sink}")
-        elif not compatible(s, dst):
-            what = (f"{s.width} vs {dst.width} bits" if s.width != dst.width
-                    else f"{s.full_type} vs {dst.full_type}")
+        elif what := mismatch(s, dst, tries):
             err(f"{sink}: width mismatch: {src} -> {sink} ({what})", f"wire:{sink}")
 
     # -- interfaces: modports and parameters ------------------------------------
@@ -526,9 +613,19 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
             if info is None:
                 continue
             own = elab.params.get(iname, {})
-            iface_params[f"{iname}.{pname}"] = {
-                p.name: own.get(p.name, p.default) for p in info.params if not p.is_type
-            }
+            given = specs[iname].params if iname in specs else {}
+            values: dict[str, str] = {}
+            for p in info.params:
+                if p.is_type:
+                    continue
+                values[p.name] = own.get(p.name, p.default)
+                if len({e.params.get(iname, {}).get(p.name) for e in elabs}) > 1:
+                    if p.name in given:
+                        values[p.name] = given[p.name]
+                    else:
+                        err(f"{iname}.{pname}: {pi.iface.interface} has the parameter {p.name}, which {iname} "
+                            f"calculates from a top-level parameter: set {p.name} there", f"node:{iname}")
+            iface_params[f"{iname}.{pname}"] = values
     for key, sinks_of in fanout.items():
         if "." in key:
             inst, _, pname = key.partition(".")
@@ -567,11 +664,16 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
                 if "." not in sk:
                     continue
                 sinst = sk.rpartition(".")[0]
-                theirs = elab.params.get(sinst, {})
+                dinst = key.partition(".")[0]
                 for pn, v in params.items():
-                    if pn in theirs and theirs[pn] != v:
-                        err(f"{sk}: {drv.iface.interface} has {pn}={v} (from {key}) but "
-                            f"{sinst} has {pn}={theirs[pn]}", f"wire:{sk}")
+                    for e, tried in zip(elabs, tries):
+                        theirs = e.params.get(sinst, {}).get(pn)
+                        ours = e.params.get(dinst, {}).get(pn, v)
+                        if theirs is not None and theirs != ours:
+                            err(f"{sk}: {drv.iface.interface} has {pn}={ours} (from {key}) but "
+                                f"{sinst} has {pn}={theirs}" + ("" if tried is tries[0] else " when "
+                                + ", ".join(f"{a} = {b}" for a, b in tried.items())), f"wire:{sk}")
+                            break
 
     # Generated net names (sv.net_name) must not clash with each other or other names.
     nets: dict[str, str] = {}
@@ -593,5 +695,5 @@ def resolve(design: Design, lib: SvLibrary) -> Resolved:
 
     if issues:
         raise DesignError(issues)
-    return Resolved(design, mods, pins, port_types, sinks, fanout, iface_params, selects)
+    return Resolved(design, mods, pins, port_types, sinks, fanout, iface_params, tries, selects)
 

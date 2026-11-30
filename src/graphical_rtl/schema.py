@@ -33,7 +33,7 @@ can be added without changing existing files.
 from __future__ import annotations
 
 import re
-from collections.abc import Container
+from collections.abc import Container, Mapping
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -244,6 +244,18 @@ PARAM_VALUE_RE = re.compile(
     | "[^"\\]*"                     # string
     """
 )
+# A calculation with top parameters: "W*2", "$clog2(DEPTH)+1".
+EXPR_RE = re.compile(r"[\w$+\-*/() ]+")
+_NAME_RE = re.compile(rf"(?<![\w$.:']){IDENT}(?!\w|\s*::)")
+
+
+def names_in(text: str) -> list[str]:
+    """The names an SV expression or type uses (not pkg::X, $clog2, 8'hFF or .field)."""
+    return _NAME_RE.findall(text)
+
+
+def replace_names(text: str, new: Mapping[str, str]) -> str:
+    return _NAME_RE.sub(lambda m: new.get(m.group(0), m.group(0)), text)
 
 
 # ---------------------------------------------------------------------------

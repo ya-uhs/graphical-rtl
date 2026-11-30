@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from .check import Resolved
+from .check import Resolved, width_expr
 from .drawio import PIN, PITCH, STYLE, Box, Cell, add_object, fmt, merge_style, page_model, read_cells, read_pages
 from .gates import Symbol
 from .schema import CONCAT_OUT
@@ -30,7 +30,12 @@ def symbol(bits: list[str]) -> Symbol:
 
 
 def bits_of(res: Resolved, name: str) -> list[str]:
-    return ranges([p.width for n, p in res.pins[name].items() if n != CONCAT_OUT])
+    """What stands next to the inputs: the bits they become, or how many they are where
+    that depends on a parameter."""
+    pins = [p for n, p in res.pins[name].items() if n != CONCAT_OUT]
+    if any(p.at for p in pins):
+        return [f"{w} bit{'s' if w != '1' else ''}" for w in map(width_expr, pins)]
+    return ranges([p.width for p in pins])
 
 
 def add_concat(root: ET.Element, name: str, box: Box, bits: list[str]) -> None:
