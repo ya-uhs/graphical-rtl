@@ -27,7 +27,6 @@ from .drawio import read_names, read_stamp
 from .export import auto_layout, export_drawio, label_sinks
 from .generate import generate_sv
 from .importer import ImportFailed, Imported, import_drawio
-from .library import build_library, same_library
 from .modules import list_modules
 from .refresh import refresh, sources_of, tray_place_of
 from .schema import Design, Layout, design_to_data, layout_to_data
@@ -419,7 +418,7 @@ def prepare_open(p: Paths, log: Log) -> None:
             log(f"note: {p.drawio.name} has edits that are not converted yet"
                 + (f", and {p.yaml.name} changed too" if yaml_changed and state else ""))
     if p.yaml.exists():
-        write_library(p, log)
+        library_for(p, load_design(p.yaml))  # an error if a file of the modules is missing
 
 
 def generate(p: Paths, out_dir: Path, log: Log) -> Path:
@@ -478,7 +477,7 @@ def run_check(path: Path, out_dir: Path, log: Log) -> None:
     """For CI: everything is valid and in step. Writes nothing but the generated SV."""
     p = Paths.for_design(path)
     problems: list[str] = []
-    res, lib = resolve_yaml(p)
+    res, _lib = resolve_yaml(p)
     log(f"check: {p.yaml.name}: valid ({len(res.design.nodes)} nodes, {len(res.sinks)} wires)")
     if not p.drawio.exists():
         problems.append(f"{p.drawio.name} does not exist (run `grtl generate`)")
@@ -495,9 +494,6 @@ def run_check(path: Path, out_dir: Path, log: Log) -> None:
                             + "\n".join(f"  {d}" for d in diffs))
         else:
             log(f"check: {p.drawio.name}: in step with the YAML")
-    lib_file, text = _library_file(p, res.design, lib)
-    if text is not None:
-        problems.append(f"{lib_file.name} is out of date (run `grtl generate`)")
     try:
         generate(p, out_dir, log)
     except SyncError as e:
@@ -505,24 +501,6 @@ def run_check(path: Path, out_dir: Path, log: Log) -> None:
     if problems:
         raise SyncError("\n".join(problems))
     log("check: ok")
-
-
-def write_library(p: Paths, log: Log) -> Path:
-    """<top>.lib.xml: draw.io shapes for the modules in the file list (kept up to date)."""
-    design = load_design(p.yaml)
-    lib = library_for(p, design)
-    out, text = _library_file(p, design, lib)
-    if text is not None:
-        out.write_text(text)
-        log(f"library: {out.name} ({len(lib.modules)} modules)")
-    return out
-
-
-def _library_file(p: Paths, design: Design, lib: SvLibrary) -> tuple[Path, str | None]:
-    """<top>.lib.xml, and what should be in it if that is something else."""
-    path = p.base / f"{p.stem}.lib.xml"
-    text = build_library(lib, design.filelist, design.logic_modules, design.top)
-    return path, None if path.exists() and same_library(path.read_text(), text) else text
 
 
 def library_of(path: Path) -> SvLibrary:
@@ -612,7 +590,6 @@ def run_generate(path: Path, out_dir: Path, log: Log, tidy: bool = False) -> Pat
     if tidy:
         do_export(p, log, redraw=True)
         _save_state(p)
-    write_library(p, log)
     _write_bits(p, log)
     if 0 < p.drawio.stat().st_mtime - saved < 6:  # draw.io looks every 5 s, and takes the first change for its own
         log(f"note: {p.drawio.name} was rewritten right after it was saved: if draw.io does not say so, reopen it")

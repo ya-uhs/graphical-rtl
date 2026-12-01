@@ -5,8 +5,7 @@
 #   make tidy       generate, then rebuild the diagram from the YAML (re-route wires; reopen it in draw.io)
 #   make relayout   like tidy, but also place every shape again by the layout rules
 #   make diff       changes since REV (default HEAD): list + gen/<top>.diff.drawio/.png for review
-#   make check      for CI: YAML valid, diagram/library in step, SV compiles, Verilator lint
-#   make library    draw.io shape library from the SV modules (<top>.lib.xml)
+#   make check      for CI: YAML valid, diagram in step, SV compiles, Verilator lint
 #   make test / typecheck   the logic (what CI runs)
 #   make e2e                draw.io operated with mouse and keyboard, in a profile of its own (about 6 minutes)
 DESIGN ?= examples/vpipe/vpipe_top.yaml
@@ -26,9 +25,6 @@ lint:
 
 sim:
 	$(MAKE) -C $(DIR) sim TOP_SV=$(GEN_SV)
-
-library:
-	$(GRTL) library $(DESIGN)
 
 tidy: generate
 	$(GRTL) export $(DESIGN)
@@ -56,4 +52,4 @@ clean:
 	rm -rf $(GEN)
 	$(MAKE) -C $(DIR) clean
 
-.PHONY: generate lint sim library tidy relayout diff check test e2e typecheck clean
+.PHONY: generate lint sim tidy relayout diff check test e2e typecheck clean

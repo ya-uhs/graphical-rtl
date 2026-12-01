@@ -217,7 +217,7 @@ class Design(_Model):
     filelist: str = ""
     # draw.io file with the project's own symbols (relative to the YAML file).
     symbols: str = ""
-    # Module name globs offered as logic nodes in the generated shape library.
+    # Globs of the modules drawn as logic nodes.
     logic_modules: list[str] = Field(default_factory=list[str])
     # How the generated SV is formatted.
     sv: SvStyle = Field(default_factory=SvStyle)

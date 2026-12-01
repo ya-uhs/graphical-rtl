@@ -1,28 +1,23 @@
-"""draw.io shape library (File > Open Library) generated from the SV modules.
+"""The shapes to draw with: those of every design, and one per SV module.
 
-Each module becomes a shape with one pin per port (inputs left, outputs right)
+A module becomes a shape with one pin per port (inputs left, outputs right)
 and the attributes the importer needs (instance, module, param_*). Modules
 matching `logic_modules` are drawn as logic nodes.
 """
 
 from __future__ import annotations
 
-import html
-import json
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from typing import cast
 
 from .concat import add_concat, add_input, symbol
 from .drawio import (
     STYLE,
     Box,
     add_object,
-    compress,
     HEADER,
     PIN,
     PITCH,
-    decompress,
     geometry,
     const_size,
     label_size,
@@ -30,11 +25,10 @@ from .drawio import (
     new_model,
     node_size,
     port_size,
-    title_size,
 )
-from .export import add_node, rule_attrs
+from .export import add_node
 from .gates import GATES, ORDER, default_instance
-from .schema import LayoutRules, matches
+from .schema import matches
 from .svlib import ModuleInfo, PortInfo, SvLibrary
 
 
@@ -150,40 +144,3 @@ def module_parts(lib: SvLibrary, logic_modules: list[str]) -> list[Part]:
         out.append(Part(name, model, w, h, s.below if s is not None else 0,
                         "modules" if name not in lib.builtin else "gates" if name in GATES else "registers"))
     return out
-
-
-def library_shape(p: Part) -> dict[str, object]:
-    """A part as it stands in a draw.io library."""
-    return {"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h, "title": p.title,
-            "aspect": "fixed"}
-
-
-def build_library(lib: SvLibrary, filelist: str, logic_modules: list[str], top: str = "") -> str:
-    model, root = new_model()
-    w, h = title_size(0)
-    add_object(root, "grtl:design", "<b>%top%</b>",
-               {"grtl": "design", "top": top, "filelist": filelist,
-                "logic_modules": ", ".join(logic_modules), **rule_attrs(LayoutRules())},
-               STYLE["design"], "1", Box(0, 0, w, h))
-    parts = [Part("design (top, filelist, param_*)", model, w, h), *generic_parts(), inverted_wire(),
-             *module_parts(lib, logic_modules)]
-    body = json.dumps([library_shape(p) for p in parts], indent=1)
-    return f"<mxlibrary>{html.escape(body, quote=False)}</mxlibrary>\n"
-
-
-def same_library(a: str, b: str) -> bool:
-    """Whether two library files hold the same shapes. The shapes are deflated, and
-    zlib builds (macOS vs Linux) produce different bytes for the same input, so the
-    shapes are compared after decompressing them."""
-    if a == b:
-        return True
-    try:
-        return _shapes(a) == _shapes(b)
-    except (ValueError, KeyError, TypeError):
-        return False
-
-
-def _shapes(text: str) -> list[dict[str, object]]:
-    start, end = text.index("<mxlibrary>") + len("<mxlibrary>"), text.rindex("</mxlibrary>")
-    entries = cast(list[dict[str, object]], json.loads(html.unescape(text[start:end])))
-    return [{**e, "xml": decompress(str(e["xml"]))} for e in entries]

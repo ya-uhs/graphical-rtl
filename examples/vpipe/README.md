@@ -22,8 +22,7 @@ graphical-rtl で、このトップ（`rtl/golden/vpipe_top.sv`）と等価な�
 | `tb/tb_vpipe.sv` | 自己チェック型TB。DUTへの階層参照なし。モジュール名 `vpipe_top` とポートが同じなら、生成したトップにもそのまま使える |
 | `vpipe.f` | 下位モジュールのファイルリスト（トップは含まない） |
 | `vpipe_top.yaml` | graphical-rtl の接続ファイル（golden と等価なトップを表す） |
-| `vpipe_top.layout.yaml` / `vpipe_top.drawio` | 図の配置と図（`make generate` で YAML と同期） |
-| `vpipe_top.lib.xml` | draw.io 図形ライブラリ（`make generate` / `make library` で生成） |
+| `vpipe_top.layout.yaml` / `vpipe_top.drawio` | 図の配置と図 |
 
 ```sh
 make lint                              # golden をlint（警告ゼロ）
@@ -32,6 +31,4 @@ make sim  TOP_SV=../../gen/vpipe_top.sv  # 生成したトップをシミュレ�
 make lint TOP_SV=../../gen/vpipe_top.sv
 ```
 
-TBは、カラーバー2フレーム（オフセット -32、ランダムなバックプレッシャー）と、外部入力1ライン（オフセット +100で飽和）を検査します。Verilator 5.020で確認済み。
-
-Verilator 5.054 でも PASS するよう、TB の `always_ff` 内の `beat_t e = exp_q.pop_front();` を `automatic` 付きにしました（静的変数の初期化子は時刻0に1回しか評価されないため、5.054 では期待値が常に0になり timeout していた）。
+TBは、カラーバー2フレーム（オフセット -32、ランダムなバックプレッシャー）と、外部入力1ライン（オフセット +100で飽和）を検査します。

@@ -4,17 +4,17 @@
 
 ```yaml
 top: vpipe_top
-filelist: vpipe.f          # 下位モジュールのファイルリスト（このYAMLからの相対パス）
-logic_modules: [lg_*]      # 図形ライブラリでロジックノードとして描くモジュール（glob）
+filelist: vpipe.f          # 下位モジュールのファイルリスト（このYAMLからの相対パス）。汎用部品だけなら書かない
+logic_modules: [lg_*]      # ロジックノードとして描くモジュール（glob）
 parameters:                # トップのパラメータ（int）。下位へ名前で渡せる
   H_ACTIVE: 16
 ports:
   clk:        {dir: input}                     # 型は接続先のピンから決まる
-  cfg_offset: {dir: input, type: "logic signed [8:0]"}   # 明示してもよい（幅は検査される）
+  cfg_offset: {dir: input, type: "logic signed [8:0]"}   # 型を書くと、幅も検査される
   stats:      {dir: output, from: u_stats.stats}         # 出力ポートは from で駆動元を書く
 nodes:
   u_sel_reg:
-    kind: logic            # block | logic（将来 slice / concat / param ... を追加できる）
+    kind: logic            # block | logic（ほかに concat、stub）
     module: lg_reg
     params: {W: 1}         # 整数、トップのパラメータ名とその式（"W*2"）、SVリテラル、pkg::NAME
     connect:               # 入力ピン → 駆動元。全入力ピンを書く
@@ -48,7 +48,7 @@ nodes:
 parameters: {W: 32}
 ports:
   a: {dir: input}                              # logic [W-1:0]（つながるピンから決まる）
-  b: {dir: input, type: "logic [W/2-1:0]"}     # 自分で書いてもよい
+  b: {dir: input, type: "logic [W/2-1:0]"}     # 型を書くとき
 nodes:
   u_fifo: {kind: block, module: fifo, params: {W: "W*2"}, connect: {din: u_cat.y}}
   u_cat: {kind: concat, inputs: [a, a]}
@@ -128,14 +128,13 @@ nodes:
 | `grtl_dff_arne` | 同上、イネーブル（`en`）付き |
 
 FF の名前は `grtl_dff_` に続けて、リセットの方式（`a` 非同期 / `s` 同期）、`r`、負論理なら `n`、イネーブル付きなら `e`。
-今あるのは上の3つで、`parts/` に SV を足せば増やせる。
 
 どれも幅のパラメータ `W`（既定 1）を持つ。SV は同梱していて、使ったものだけが `gen/grtl_parts/` に出て `gen/<top>.f` に載る。
-ファイルリストに同じ名前のモジュールがあれば、そちらを使う。汎用部品だけの設計なら `filelist` は要らない。
+ファイルリストに同じ名前のモジュールがあれば、そちらを使う。
 
 ## stub（まだ書いていないモジュール）
 
-下位の SV が無くても、ブロックを先に描いて生成できる。**stub と明記したものだけ**で、モジュール名の打ち間違いは今までどおりエラーになる。
+下位の SV が無くても、ブロックを先に描いて生成できる。**stub と明記したものだけ**で、モジュール名の打ち間違いはエラーになる。
 
 draw.io では、左パネルの stub（破線のブロック）を置く。
 

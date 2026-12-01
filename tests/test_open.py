@@ -56,6 +56,9 @@ def test_unconverted_drawing_is_left_alone(p: Paths, opened: list[Path],
     assert "has edits that are not converted yet" in capsys.readouterr().out
     assert sync(p, _quiet) == "import"  # generate still converts it
     assert "~u_sel_reg.q" in p.yaml.read_text()
+    (p.base / "vpipe.f").unlink()  # nothing has changed, but this must be said
+    assert _open(p) == 0
+    assert "file list not found" in capsys.readouterr().err
 
 
 def test_both_changed_is_left_alone(p: Paths, opened: list[Path], capsys: pytest.CaptureFixture[str]) -> None:

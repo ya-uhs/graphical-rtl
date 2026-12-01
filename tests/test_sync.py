@@ -119,31 +119,10 @@ def test_check_for_ci(workdir: Path) -> None:
     before = {f: f.read_text() for f in (p.yaml, p.layout, p.drawio)}
     # The YAML was edited but `make generate` was not run.
     p.yaml.write_text(p.yaml.read_text().replace("sel: u_sel_reg.q", "sel: ~u_sel_reg.q"))
-    (workdir / "vpipe_top.lib.xml").unlink()
     with pytest.raises(SyncError) as ei:
         run_check(p.yaml, workdir / "gen", _quiet)
-    msg = str(ei.value)
-    assert "not in step" in msg and "lib.xml is out of date" in msg
+    assert "not in step" in str(ei.value)
     assert p.layout.read_text() == before[p.layout] and p.drawio.read_text() == before[p.drawio]
-
-
-def test_library_compared_by_content() -> None:
-    """zlib builds differ (macOS vs Linux): the same shapes may deflate differently."""
-    import base64
-    import zlib
-
-    from graphical_rtl.drawio import compress
-    from graphical_rtl.library import same_library
-
-    xml = "<mxGraphModel><root><mxCell id='0'/></root></mxGraphModel>"
-    raw = base64.b64decode(compress(xml))
-    other = zlib.compressobj(0, zlib.DEFLATED, -15)  # stored: bytes always differ
-    q = zlib.decompress(raw, -15)
-    alt = base64.b64encode(other.compress(q) + other.flush()).decode("ascii")
-    a = '<mxlibrary>[{"xml": "%s", "w": 1}]</mxlibrary>\n' % compress(xml)
-    b = '<mxlibrary>[{"xml": "%s", "w": 1}]</mxlibrary>\n' % alt
-    assert a != b and same_library(a, b)
-    assert not same_library(a, a.replace('"w": 1', '"w": 2'))
 
 
 def test_new_does_not_overwrite(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -286,7 +286,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
     designs = [c for c in cells if c.grtl == "design"]
     if len(designs) != 1:
         raise ImportFailed(
-            ["no design shape (grtl=design: top, filelist) on the first page"]
+            ["no title frame (grtl=design) on the first page: undo its deletion, or `grtl export` to draw it again"]
             if not designs
             else [f"more than one design shape  [cell: {', '.join(c.id for c in designs)}]"]
         )
@@ -515,7 +515,7 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             # A decoration. Say so: it may have been meant as a wire.
             shapes = [x.cell for x in (s, t) if x.kind == "deco"]
             named = [d for d in (_describe(by_id.get(i)) for i in shapes) if d]
-            where = ("attached to shapes that are not parts from the shape library"
+            where = ("attached to shapes that are not parts"
                      + (f" ({', '.join(named)})" if named else "") if shapes else "not attached to anything")
             hint = next(filter(None, (standard_hint(by_id.get(i)) for i in shapes)), "")
             warnings.append(f"a line is {where}: it is only a drawing, not in the SV{' - ' + hint if hint else ''}  "

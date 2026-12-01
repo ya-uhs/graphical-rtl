@@ -20,12 +20,14 @@ import sys
 import threading
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
-from .library import Part, concat_parts, generic_parts, inverted_wire, library_shape, module_parts, stub_parts
+from .drawio import compress
+from .library import Part, concat_parts, generic_parts, inverted_wire, module_parts, stub_parts
 from .svlib import Filelist, SvLibrary
 from .sync import Log, SyncError
 
@@ -45,7 +47,8 @@ def panel_parts() -> list[Part]:
 
 
 def library_entry() -> Json:
-    data = [library_shape(p) for p in panel_parts()]
+    data = [{"xml": compress(ET.tostring(p.model, encoding="unicode")), "w": p.w, "h": p.h, "title": p.title,
+             "aspect": "fixed"} for p in panel_parts()]
     title = {"main": TITLE}
     return {"title": title, "entries": [{"id": LIB_ID, "title": title, "desc": {"main": "graphical-rtl parts"},
                                          "libs": [{"title": title, "data": data}]}]}

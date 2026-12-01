@@ -55,7 +55,7 @@ grtl generate examples/vpipe/vpipe_top.yaml   # → vpipe_top.yaml と gen/vpipe
 ```
 
 変換は `grtl generate` を実行したときだけ行う。YAML を直接（または AI が）編集した場合も同じコマンドで、図と SV に反映される。
-そのとき図を開いていれば、draw.io に「ファイルが変更されました」と出るので、その帯をクリックする（開き直してもよい）。
+そのとき図を開いていれば、draw.io に「ファイルが変更されました」と出るので、その帯をクリックする。
 
 新しく描き始めるとき：
 
@@ -73,7 +73,6 @@ grtl new my_top --filelist my.f   # 自分の SV を部品として使う場合
 
 信号の一部だけをつなぐには、線をダブルクリックして `[7:0]` や `.r` と打つ。
 名前は `grtl generate` のときに `u_and`、`u_and2` … と自動で決まる。ポートと定数の名前はダブルクリックで変える。
-draw.io 標準の図形（Electrical など）は絵なので、回路には使わない（[docs/usage.md](docs/usage.md#drawio-での編集)）。
 
 | コマンド | 内容 |
 |---|---|
@@ -85,10 +84,9 @@ draw.io 標準の図形（Electrical など）は絵なので、回路には使�
 | `grtl symbols <top>.yaml` | 下位モジュールの見た目（プロジェクトのシンボル）を draw.io で描く |
 | `grtl generate <top>.yaml` | 変換する（図と YAML のうち変わった側から同期 → SV 生成と検査）。`--tidy` で図も描き直す（線の引き直し） |
 | `grtl diff <top>.yaml` | 前の版（git の HEAD）からの変更を一覧と色付きの図で（`--png` で画像も） |
-| `grtl check <top>.yaml` | 図・YAML・ライブラリの一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
+| `grtl check <top>.yaml` | 図と YAML の一致と生成 SV の検査（CI 用。書くのは生成 SV だけ） |
 | `grtl export <top>.yaml` | YAML を採用して図を作り直す（線の引き直し。`--relayout` で全部置き直す） |
 | `grtl import <top>.drawio` | 図を採用して YAML を書き換える |
-| `grtl library <top>.yaml` | 全部の部品の draw.io ライブラリ `<top>.lib.xml` を作る（`generate` でも更新される） |
 
 SV の出力先は、実行したフォルダの `gen/`（`-o` で変更）。
 
@@ -126,7 +124,7 @@ error: vpipe_top.drawio: cannot import:
 | `src/graphical_rtl/check.py` | 検査と接続の解決（未接続・幅不一致・名前衝突など） |
 | `src/graphical_rtl/generate.py` | YAML → SV |
 | `src/graphical_rtl/export.py` / `importer.py` | YAML ⇄ draw.io（新しい図形の自動配置を含む） |
-| `src/graphical_rtl/library.py` / `tray.py` | 部品の図形（ライブラリと部品置き場） |
+| `src/graphical_rtl/library.py` / `tray.py` | 部品の図形と、図の横の部品置き場 |
 | `src/graphical_rtl/gates.py` / `parts/*.sv` | 汎用部品（同梱の SV）とゲートの形 |
 | `src/graphical_rtl/modules.py` | モジュールの一覧（`grtl modules`） |
 | `src/graphical_rtl/skill.py` / `skills/` | AI 向けのスキル（`grtl skill`） |
@@ -144,19 +142,16 @@ error: vpipe_top.drawio: cannot import:
 
 ## MVP の範囲と制限
 
-できること：1階層。ブロック、ロジックノード、外部ポート、定数、反転、信号の一部（`[7:0]`、`.r`）、結合（concat）、トップのパラメータで決まる幅、SV interface ポート。新しい図形の単純な自動配置（ブロックは列に並べ、なるべく線がまっすぐになる位置に置く。入力ポートは左端、出力ポートは右端に1列で揃える）、図形を避ける配線（export 時）、ネットラベル（clk などを線の代わりにピン横のラベルで描く）、信号ごとの色。レイアウトのルールは `<top>.layout.yaml` の `rules:` で設定する（[docs/usage.md](docs/usage.md#レイアウトのルール)）。
+できること：1階層。ブロック、ロジックノード、外部ポート、定数、反転、信号の一部（`[7:0]`、`.r`）、結合（concat）、トップのパラメータで決まる幅、SV interface ポート。新しい図形の単純な自動配置、図形を避ける配線、ネットラベル、信号ごとの色。
 
-まだできないこと（スキーマは拡張できる形にしてある）：
+まだできないこと：
 
 - 階層、パラメータノード、generate for / if
 - draw.io でブロックを動かすと、既存の折れ点は動かないので線が図形に被ることがある → `grtl generate --tidy`
-- 初めて図を作るときは、ブロックが多いと時間がかかる（[docs/usage.md](docs/usage.md#図形と属性)）。2回目からは変わった線だけ引く
-- 自動配線は1本ずつ経路探索して数回引き直す方式で、交差がゼロになるとは限らない。多いときは `rules`（ネットラベル、間隔、コスト）で調整する（[docs/usage.md](docs/usage.md#レイアウトのルール)）
+- 自動配線の交差はゼロになるとは限らない → `rules:`（ネットラベル、間隔、コスト）で調整する（[docs/usage.md](docs/usage.md#レイアウトのルール)）
 - 図の中のブロック1個だけの色や形を変えても、図を作り直すと戻る。モジュールごとの見た目は `grtl symbols` で変える
 
-## 開発・動作確認用（使うだけなら不要）
-
-Makefile は、このツール自体の開発と、サンプルの動作確認のためのもの。Verilator が要るのは `lint` / `sim` / `check` と `test` の一部だけ。
+## 開発
 
 ```sh
 brew install uv && uv sync  # 開発環境（Makefile は uv を使う）

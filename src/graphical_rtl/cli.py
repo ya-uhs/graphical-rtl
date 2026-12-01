@@ -1,5 +1,5 @@
 """Command line: grtl setup | new | open | modules | symbols | generate | import | export | diff | check |
-library | skill."""
+skill."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from .check import DesignError
 from .setup import print_setup, run_setup
 from .skill import write_skill
-from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, show_modules, write_library
+from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, show_modules
 
 
 def _log(msg: str) -> None:
@@ -66,11 +66,6 @@ def cmd_skill(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_library(a: argparse.Namespace) -> int:
-    write_library(Paths.for_design(Path(a.design)), _log)
-    return 0
-
-
 def open_diagram(drawio: Path) -> bool:
     """Open the diagram in draw.io, or in whatever the OS uses for .drawio files."""
     if sys.platform == "win32":
@@ -100,8 +95,6 @@ def _open(p: Paths) -> int:
         _log(f"could not start draw.io: open {p.drawio} yourself")
     else:
         _log(f"opened {p.drawio}")
-    _log("parts: 'graphical-rtl' in draw.io's shape panel (see `grtl setup`), and your modules next to "
-         "the diagram (Cmd/Ctrl + drag copies one)")
     _log(f"after saving in draw.io: grtl generate {p.yaml}")
     return 0
 
@@ -112,6 +105,8 @@ def cmd_new(a: argparse.Namespace) -> int:
     if a.no_open:
         prepare_open(p, _log)
         return 0
+    _log("parts: 'graphical-rtl' in draw.io's shape panel (see `grtl setup`), and your modules next to "
+         "the diagram (Cmd/Ctrl + drag copies one)")
     return _open(p)
 
 
@@ -148,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--profile", help="another draw.io profile directory (for testing)")
     s.set_defaults(fn=cmd_setup)
 
-    n = sub.add_parser("new", help="start a design: an empty diagram and its shape library, then open it")
+    n = sub.add_parser("new", help="start a design: an empty diagram, then open it")
     n.add_argument("design", help="<top> (or <top>.yaml)")
     n.add_argument("--filelist", help="file list of the lower modules (default: the .f file there, if there is one)")
     n.add_argument("--logic", default="lg_*", help="modules drawn as logic nodes (default: lg_*)")
@@ -195,15 +190,11 @@ def main(argv: list[str] | None = None) -> int:
     df.add_argument("--png", action="store_true", help="also render <top>.diff.png (draw.io CLI)")
     df.set_defaults(fn=cmd_diff)
 
-    c = sub.add_parser("check", help="for CI: YAML valid, diagram and library in step, SV compiles "
+    c = sub.add_parser("check", help="for CI: YAML valid, diagram in step, SV compiles "
                                      "(writes only the generated SV)")
     c.add_argument("design")
     c.add_argument("-o", "--out", default="gen")
     c.set_defaults(fn=cmd_check)
-
-    lb = sub.add_parser("library", help="write <top>.lib.xml, the draw.io shapes for the modules (also done by generate)")
-    lb.add_argument("design")
-    lb.set_defaults(fn=cmd_library)
 
     sk = sub.add_parser("skill", help="put a skill for AI assistants into this project (.claude/skills/grtl)")
     sk.add_argument("--to", default=".claude/skills", help="skills directory (default: .claude/skills)")
