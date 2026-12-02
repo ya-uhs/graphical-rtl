@@ -107,18 +107,23 @@ def title_size(params: int) -> tuple[int, int]:
 
 _FIXED = "resizable=0;rotatable=0;"
 LOCK = "editable=0;" + _FIXED
+# Parts can be deleted and copied, but typing does not change their text. draw.io takes
+# an empty value as "not editable" when text would be typed (it compares it with 0 as a
+# number), and as editable when it decides what may be deleted or copied (it compares it
+# with "0" as text). editable=0 rules out both.
+PART = "editable=;" + _FIXED
 STYLE = {
     "block": "rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
-    "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + LOCK,
+    "fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;" + PART,
     "logic": "rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;"
-    "fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;" + LOCK,
+    "fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;" + PART,
     "stub": "rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;dashed=1;dashPattern=8 4;"
     "fillColor=#f5f5f5;strokeColor=#888888;container=1;collapsible=0;recursiveResize=0;connectable=0;"
-    "editable=0;rotatable=0;",
+    "editable=;rotatable=0;",
     # The pins of a stub can be moved, renamed and deleted.
     "pin_stub": "movable=1;deletable=1;editable=1;",
     "gate": "html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;connectable=0;"
-    "verticalLabelPosition=bottom;verticalAlign=top;" + LOCK,
+    "verticalLabelPosition=bottom;verticalAlign=top;" + PART,
     "pin_in": "rounded=0;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;"
     "labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;"
     "spacingLeft=3;points=[[0,0.5,0]];movable=0;deletable=0;" + LOCK,
@@ -176,7 +181,7 @@ def merge_style(*parts: str) -> str:
 
 
 def style_text(style: dict[str, str]) -> str:
-    return "".join(f"{k}={v};" if v else f"{k};" for k, v in style.items())
+    return "".join(f"{k}={v};" if v or k == "editable" else f"{k};" for k, v in style.items())  # editable=: see PART
 
 
 INVERT_MARK = "oval"

@@ -22,7 +22,7 @@ from .stubs import pin_text
 from .route import Point, Wire, route_all, route_tag
 from .svlib import PortInfo
 from .drawio import (
-    LOCK,
+    PART,
     PIN,
     PITCH,
     PORT_H,
@@ -559,7 +559,7 @@ def add_node(root: ET.Element, kind: str, iname: str, module: str, params: dict[
         if shown and label.endswith(("%instance%", "%module%", "%module%</font>")):
             tail = "</font>" if label.endswith("</font>") else ""
             label = label.removesuffix(tail) + f" #({shown})" + tail
-        style = merge_style(symbol.style, "connectable=0;" + LOCK)
+        style = merge_style(symbol.style, "connectable=0;" + PART)
     # Where only the name is shown, it can be typed on the shape.
     only_name = label == "%instance%"
     if only_name:

@@ -77,6 +77,10 @@ def test_draw(drawio: Open, y: Path) -> None:
         app.put("input port", 500, 800, "clk")
         app.put("grtl_and", 800, 250)
         app.put("grtl_dff", 1100, 250)
+        app.put("grtl_dff", 1100, 850)  # one too many: a part can be deleted with the key
+        app.delete(app.find("u_dff?").at(0.5, 0.9))
+        app.write(app.find("u_dff?").at(0.5, 0.9), "typed")  # but not typed on
+        assert "%instance%" in app.find("u_dff?").attrs["label"]
         app.put("net label", 950, 400, "clk")
         app.put("output port", 1400, 250, "q")
         app.put("constant", 700, 600, "1'b1")

@@ -55,7 +55,7 @@
           </mxCell>
         </object>
         <object id="node:u_sel_and" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module% #(W=%param_W%)&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_sel_and" module="lg_and2" param_W="1" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="300" y="120" width="130" height="86" as="geometry" />
           </mxCell>
         </object>
@@ -75,7 +75,7 @@
           </mxCell>
         </object>
         <object id="node:u_sel_reg" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module% #(W=%param_W%)&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_sel_reg" module="lg_reg" param_W="1" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="850" y="80" width="120" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -100,7 +100,7 @@
           </mxCell>
         </object>
         <object id="node:u_tpg" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module% #(H_ACTIVE=%param_H_ACTIVE%, V_ACTIVE=%param_V_ACTIVE%)&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg" module="tpg_if" param_H_ACTIVE="H_ACTIVE" param_V_ACTIVE="V_ACTIVE" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="300" y="290" width="350" height="126" as="geometry" />
           </mxCell>
         </object>
@@ -130,7 +130,7 @@
           </mxCell>
         </object>
         <object id="node:u_mux" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_mux" module="axis_mux2_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1170" y="80" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -155,7 +155,7 @@
           </mxCell>
         </object>
         <object id="node:u_bright" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright" module="bright_adj_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1530" y="20" width="160" height="126" as="geometry" />
           </mxCell>
         </object>
@@ -185,7 +185,7 @@
           </mxCell>
         </object>
         <object id="node:u_oreg" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_oreg" module="axis_reg_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="1890" y="-20" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -210,7 +210,7 @@
           </mxCell>
         </object>
         <object id="node:u_stats" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module% #(V_ACTIVE=%param_V_ACTIVE%)&lt;/font&gt;" placeholders="1" grtl="block" instance="u_stats" module="axis_stats_if" param_DW="" param_V_ACTIVE="V_ACTIVE" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="1">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="1">
             <mxGeometry x="2250" y="-60" width="270" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -391,13 +391,13 @@
           </mxCell>
         </object>
         <mxCell id="grtl:parts" value="parts" parent="0" />
-        <object id="grtl:tray" label="parts: Cmd/Ctrl + drag to copy (not part of the circuit)" placeholders="1" grtl="tray" grtl_parts="1ff8f28542f4">
+        <object id="grtl:tray" label="parts: Cmd/Ctrl + drag to copy (not part of the circuit)" placeholders="1" grtl="tray" grtl_parts="efa0682dada5">
           <mxCell style="swimlane;startSize=30;html=1;collapsible=0;connectable=0;dropTarget=0;editable=0;deletable=0;fillColor=#f5f5f5;swimlaneFillColor=#fcfcfc;strokeColor=#bbbbbb;fontColor=#666666;fontStyle=0;" vertex="1" parent="grtl:parts">
             <mxGeometry x="-560" y="-160" width="560" height="1266" as="geometry" />
           </mxCell>
         </object>
         <object id="tray:0:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2?" module="axis_mux2" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="50" width="240" height="246" as="geometry" />
           </mxCell>
         </object>
@@ -482,7 +482,7 @@
           </mxCell>
         </object>
         <object id="tray:1:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_mux2_if?" module="axis_mux2_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="280" y="50" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -507,7 +507,7 @@
           </mxCell>
         </object>
         <object id="tray:2:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg?" module="axis_reg" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="316" width="230" height="186" as="geometry" />
           </mxCell>
         </object>
@@ -572,7 +572,7 @@
           </mxCell>
         </object>
         <object id="tray:3:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_reg_if?" module="axis_reg_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="270" y="316" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -597,7 +597,7 @@
           </mxCell>
         </object>
         <object id="tray:4:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats?" module="axis_stats" param_DW="" param_V_ACTIVE="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="522" width="230" height="186" as="geometry" />
           </mxCell>
         </object>
@@ -667,7 +667,7 @@
           </mxCell>
         </object>
         <object id="tray:5:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_axis_stats_if?" module="axis_stats_if" param_DW="" param_V_ACTIVE="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="270" y="522" width="160" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -697,7 +697,7 @@
           </mxCell>
         </object>
         <object id="tray:6:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj?" module="bright_adj" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="728" width="230" height="206" as="geometry" />
           </mxCell>
         </object>
@@ -767,7 +767,7 @@
           </mxCell>
         </object>
         <object id="tray:7:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_bright_adj_if?" module="bright_adj_if" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="270" y="728" width="160" height="126" as="geometry" />
           </mxCell>
         </object>
@@ -797,7 +797,7 @@
           </mxCell>
         </object>
         <object id="tray:8:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_and2?" module="lg_and2" param_W="" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="954" width="110" height="86" as="geometry" />
           </mxCell>
         </object>
@@ -817,7 +817,7 @@
           </mxCell>
         </object>
         <object id="tray:9:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="logic" instance="u_lg_reg?" module="lg_reg" param_W="" unused="">
-          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="150" y="954" width="100" height="106" as="geometry" />
           </mxCell>
         </object>
@@ -842,7 +842,7 @@
           </mxCell>
         </object>
         <object id="tray:10:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg?" module="tpg" param_H_ACTIVE="" param_V_ACTIVE="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="270" y="954" width="230" height="146" as="geometry" />
           </mxCell>
         </object>
@@ -892,7 +892,7 @@
           </mxCell>
         </object>
         <object id="tray:11:0" label="&lt;b&gt;%instance%&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;%module%&lt;/font&gt;" placeholders="1" grtl="block" instance="u_tpg_if?" module="tpg_if" param_H_ACTIVE="" param_V_ACTIVE="" param_DW="" unused="">
-          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=0;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;connectable=0;editable=;resizable=0;rotatable=0;" vertex="1" parent="grtl:tray">
             <mxGeometry x="20" y="1120" width="160" height="126" as="geometry" />
           </mxCell>
         </object>
