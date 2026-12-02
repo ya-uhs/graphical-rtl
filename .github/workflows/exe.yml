@@ -1,17 +1,18 @@
 # Windows executable: a single grtl.exe built with PyInstaller (packaging/grtl.spec).
-#   Run it from the Actions tab ("Run workflow"), or push a tag v*.
-#   The exe is uploaded as the artifact "grtl-windows".
+#   Run it from the Actions tab ("Run workflow"): the exe is uploaded as the artifact "grtl-windows".
+#   Push a tag v<version of pyproject.toml> (e.g. v0.1.0): also a GitHub release with the exe.
 # draw.io and git are not bundled; install them separately, as with `uv run grtl`.
 name: exe
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: [build-exe]
 
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write  # the release
     defaults:
       run:
         shell: bash
@@ -41,3 +42,11 @@ jobs:
         with:
           name: grtl-windows
           path: dist/grtl.exe
+      - name: Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(uv run python -c "from importlib.metadata import version; print(version('graphical-rtl'))")
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME is not v$version of pyproject.toml"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" dist/grtl.exe --title "$GITHUB_REF_NAME" --generate-notes

@@ -28,6 +28,8 @@ pip install -e .
 
 これで `grtl` が使える。次からは、ターミナルを開いたら `source .venv/bin/activate` だけ。
 
+Windows では、[Releases](https://github.com/ya-uhs/graphical-rtl/releases) の `grtl.exe` だけでも動く（Python は要らない。draw.io は別に入れる）。
+
 ### 左パネルへの登録
 
 draw.io の左パネルに、標準の部品（ポート、定数、ゲート、FF など）の `graphical-rtl` を出す。draw.io ごとに1回だけ。
@@ -171,6 +173,8 @@ make e2e                    # 本物の draw.io を、専用の設定でマウ�
 draw.io での操作と見た目は `make e2e` で確かめる。図に関わる変更は、コミットの前にこれを通す。
 
 対象は既定で vpipe。別の設計は `make generate lint sim DESIGN=examples/vpipe_if/vpipe_core.yaml` のように指定する。
+
+リリースは、`pyproject.toml` の `version` を上げてコミットし、`git tag v<version>` を push する。GitHub Actions（`exe.yml`）が Windows 用の `grtl.exe` を作り、それを付けた Release を作る。
 
 ## ライセンス
 
