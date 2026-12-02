@@ -16,6 +16,7 @@ import bisect
 import hashlib
 import heapq
 from dataclasses import dataclass
+from itertools import pairwise
 
 from .drawio import Box
 from .schema import num
@@ -147,7 +148,7 @@ class Router:
 
     def occupy_polyline(self, net: str, pts: list[Point]) -> None:
         """Reserve a wire drawn by hand (axis-aligned segments only)."""
-        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        for (xa, ya), (xb, yb) in pairwise(pts):
             if ya == yb:
                 self._occupy_run(net, xa, xb, ya)
             elif xa == xb:
@@ -273,7 +274,7 @@ class Router:
         """The grid points of a path between two of them, each with the direction that the
         path comes from. None if the path does not go that way, or not along the grid."""
         out: list[tuple[int, int]] = []
-        for k, ((xa, ya), (xb, yb)) in enumerate(zip(path, path[1:])):
+        for k, ((xa, ya), (xb, yb)) in enumerate(pairwise(path)):
             if (xa == xb) == (ya == yb):
                 return None
             d = (0 if xb > xa else 1) if ya == yb else (2 if yb > ya else 3)

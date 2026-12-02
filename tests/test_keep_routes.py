@@ -4,6 +4,7 @@ changes, and does not take the time of drawing everything."""
 from __future__ import annotations
 
 import shutil
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -55,7 +56,7 @@ def _crossed_out(p: Path) -> list[str]:
     for c in cells.values():
         if c.id.startswith("wire:") and c.source and c.target:
             pts = [at(c.source, True), *c.points, at(c.target, False)]
-            segs += [(c.source, c.id, a, b) for a, b in zip(pts, pts[1:])]
+            segs += [(c.source, c.id, a, b) for a, b in pairwise(pts)]
     out: list[str] = []
     for i, (n, w, a, b) in enumerate(segs):
         for m, v, c, d in segs[i + 1:]:

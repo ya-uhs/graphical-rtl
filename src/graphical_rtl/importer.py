@@ -21,7 +21,19 @@ from pydantic import ValidationError
 
 from .check import DesignError, resolve
 from .concat import inputs_of
-from .drawio import INVERT_MARK, ROUTE_TAG, STAMP_ATTR, Cell, page_model, plain, raw, read_cells, read_pages, split_list
+from .drawio import (
+    INVERT_MARK,
+    ROUTE_TAG,
+    STAMP_ATTR,
+    Cell,
+    page_model,
+    plain,
+    raw,
+    read_cells,
+    read_pages,
+    split_list,
+)
+from .route import route_tag
 from .schema import (
     CONCAT_OUT,
     NODE_KINDS,
@@ -46,11 +58,10 @@ from .schema import (
     sink_of,
     split_select,
 )
-from .route import route_tag
 from .standard import standard_hint
 from .stubs import Stub, parse_pin, stub_sv
-from .symbols import load_symbols
 from .svlib import SvError, SvLibrary
+from .symbols import load_symbols
 from .tray import LAYER_ID, tray_members
 
 
@@ -628,10 +639,10 @@ def import_drawio(text: str, base_dir: Path, lib: SvLibrary | None = None) -> Im
             nodes[inst] = StubNode.model_validate({**data, "ports": declared})
         else:
             nodes[inst] = LogicNode.model_validate(data) if kind == "logic" else BlockNode.model_validate(data)
-    for sink in sources:
+    for sink, src in sources.items():
         inst, _, port = sink.rpartition(".")
         if inst and inst in node_raw and inst not in concat_size and mods.get(node_raw[inst][1]) is None:
-            nodes[inst].connect[port] = sources[sink]
+            nodes[inst].connect[port] = src
 
     design = Design(
         top=top,

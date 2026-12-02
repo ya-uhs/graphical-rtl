@@ -11,7 +11,6 @@ import pytest
 from graphical_rtl.setup import merge_configuration, merge_settings
 from graphical_rtl.sync import SyncError
 
-
 OTHER: dict[str, Any] = {"title": {"main": "Mine"}, "entries": [{"id": "mine", "libs": []}]}
 
 

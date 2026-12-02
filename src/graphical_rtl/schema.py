@@ -44,22 +44,21 @@ IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 IDENT_RE = re.compile(rf"{IDENT}\Z")
 
 # Words that cannot be used as instance, port or net names.
-SV_KEYWORDS = frozenset(
-    """
-    always always_comb always_ff always_latch and assign automatic begin bit break buf
-    byte case casex casez cell chandle class clocking cmos config const constraint
-    context continue cover default defparam design disable do edge else end endcase
-    endclass endfunction endgenerate endinterface endmodule endpackage endtask enum
-    event export extends extern final for force foreach forever fork function generate
-    genvar if iff import initial inout input int integer interface join localparam logic
-    longint macromodule module nand negedge nmos nor not or output package packed
-    parameter pmos posedge primitive program pull0 pull1 pulldown pullup real realtime
-    reg release repeat return rtran shortint shortreal signed small static string
-    struct supply0 supply1 table task time tran tri tri0 tri1 triand trior trireg type
-    typedef union unique unsigned use var virtual void wait wand weak0 weak1 while wire
-    wor xnor xor
-    """.split()
-)
+SV_KEYWORDS = frozenset([
+    "always", "always_comb", "always_ff", "always_latch", "and", "assign", "automatic", "begin", "bit", "break",
+    "buf", "byte", "case", "casex", "casez", "cell", "chandle", "class", "clocking", "cmos", "config", "const",
+    "constraint", "context", "continue", "cover", "default", "defparam", "design", "disable", "do", "edge",
+    "else", "end", "endcase", "endclass", "endfunction", "endgenerate", "endinterface", "endmodule",
+    "endpackage", "endtask", "enum", "event", "export", "extends", "extern", "final", "for", "force", "foreach",
+    "forever", "fork", "function", "generate", "genvar", "if", "iff", "import", "initial", "inout", "input",
+    "int", "integer", "interface", "join", "localparam", "logic", "longint", "macromodule", "module", "nand",
+    "negedge", "nmos", "nor", "not", "or", "output", "package", "packed", "parameter", "pmos", "posedge",
+    "primitive", "program", "pull0", "pull1", "pulldown", "pullup", "real", "realtime", "reg", "release",
+    "repeat", "return", "rtran", "shortint", "shortreal", "signed", "small", "static", "string", "struct",
+    "supply0", "supply1", "table", "task", "time", "tran", "tri", "tri0", "tri1", "triand", "trior", "trireg",
+    "type", "typedef", "union", "unique", "unsigned", "use", "var", "virtual", "void", "wait", "wand", "weak0",
+    "weak1", "while", "wire", "wor", "xnor", "xor",
+])
 
 
 def is_ident(name: str) -> bool:
@@ -328,7 +327,7 @@ def parse_select(text: str) -> str:
 
 def split_select(text: str) -> tuple[str, str]:
     """("ctrl", "[5:0]") of "ctrl[5:0]"."""
-    m = re.match(rf"({IDENT})\s*(.*)\Z", text.strip(), re.S)
+    m = re.match(rf"({IDENT})\s*(.*)\Z", text.strip(), re.DOTALL)
     if m is None or not m.group(2):
         return text.strip(), ""
     return m.group(1), parse_select(m.group(2))

@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import xml.etree.ElementTree as ET
 
-from .drawio import Cell, add_object, Box, fmt, mx_of
+from .drawio import Box, Cell, add_object, fmt, mx_of
 from .library import Part
 
 TRAY_ID = "grtl:tray"

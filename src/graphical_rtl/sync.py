@@ -26,14 +26,22 @@ from .diff import Change, annotate, diff_designs
 from .drawio import read_names, read_stamp
 from .export import auto_layout, export_drawio, label_sinks
 from .generate import generate_sv
-from .importer import ImportFailed, Imported, import_drawio
+from .importer import Imported, ImportFailed, import_drawio
 from .modules import list_modules
 from .refresh import refresh, sources_of, tray_place_of
 from .schema import Design, Layout, design_to_data, layout_to_data
-from .svlib import Filelist, SvError, SvLibrary
 from .stubs import stub_sv, stubs_of
+from .svlib import Filelist, SvError, SvLibrary
 from .symbols import load_symbols, mark_untouched, read_drawings, write_symbols
-from .yamlio import YamlError, load, load_design, load_design_text, load_layout, rename_keys, write
+from .yamlio import (
+    YamlError,
+    load,
+    load_design,
+    load_design_text,
+    load_layout,
+    rename_keys,
+    write,
+)
 
 Log = Callable[[str], None]
 
@@ -620,7 +628,7 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
         if shutil.which("git") is None:
             raise SyncError("git is not installed: compare with a file instead (--base old.yaml)")
         r = subprocess.run(["git", "-C", str(p.base), "show", f"{rev}:./{p.yaml.name}"],
-                           capture_output=True, text=True)
+                           check=False, capture_output=True, text=True)
         if r.returncode != 0:
             raise SyncError(f"cannot read {p.yaml.name} at {rev}: {r.stderr.strip()}")
         old = load_design_text(r.stdout, f"{rev}:{p.yaml.name}")

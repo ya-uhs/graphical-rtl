@@ -12,7 +12,16 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .drawio import Box, add_object, merge_style, mx_of, to_text
-from .schema import AnyNode, ConcatNode, Design, PinRef, PortRef, StubNode, parse_source, sink_of
+from .schema import (
+    AnyNode,
+    ConcatNode,
+    Design,
+    PinRef,
+    PortRef,
+    StubNode,
+    parse_source,
+    sink_of,
+)
 
 Op = Literal["add", "remove", "change"]
 
@@ -195,8 +204,8 @@ def annotate(drawio_text: str, old: Design, new: Design, changes: list[Change],
     # Legend and the things that are gone.
     removed = [c for c in changes if c.op == "remove" and c.kind in ("node", "port", "parameter")]
     lines = [f"<b>{title}</b>",
-             f'<font color="{ADD}">■ added</font>  <font color="{CHANGE}">■ changed</font>  '
-             f'<font color="{REMOVE}">┅ removed wire</font>']
+             (f'<font color="{ADD}">■ added</font>  <font color="{CHANGE}">■ changed</font>  '
+              f'<font color="{REMOVE}">┅ removed wire</font>')]
     lines += [f'<font color="{REMOVE}">- {c.kind} {c.key}'
               + (f" ({c.old})" if c.old else "") + "</font>" for c in removed]
     if not changes:

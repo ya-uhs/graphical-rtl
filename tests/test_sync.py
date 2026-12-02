@@ -8,7 +8,14 @@ from pathlib import Path
 import pytest
 
 from graphical_rtl.cli import main
-from graphical_rtl.sync import Paths, SyncError, do_export, run_check, run_generate, sync
+from graphical_rtl.sync import (
+    Paths,
+    SyncError,
+    do_export,
+    run_check,
+    run_generate,
+    sync,
+)
 
 
 def _quiet(_m: str) -> None:

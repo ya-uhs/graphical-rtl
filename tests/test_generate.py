@@ -37,7 +37,7 @@ def _symbol_name(e: ast.Expression) -> str:
         elif isinstance(e, ast.NamedValueExpression):
             return e.symbol.name
         else:
-            raise AssertionError(f"unexpected connection expression {e.kind}")
+            raise TypeError(f"unexpected connection expression {e.kind}")
 
 
 def netlist(sv: Path, top: str) -> Netlist:
@@ -111,11 +111,11 @@ verilator = pytest.mark.skipif(shutil.which("verilator") is None, reason="verila
 @verilator
 def test_testbench_passes(generated: Path, tmp_path: Path) -> None:
     r = subprocess.run(["make", "-C", str(VPIPE), "sim", f"TOP_SV={generated}", "NAME=pytest"],
-                       capture_output=True, text=True, timeout=600)
+                       check=False, capture_output=True, text=True, timeout=600)
     out = r.stdout + r.stderr
     shutil.rmtree(VPIPE / "build" / "pytest", ignore_errors=True)
     assert r.returncode == 0, out
-    assert re.search(r"^PASS$", out, re.M), out
+    assert re.search(r"^PASS$", out, re.MULTILINE), out
 
 
 def test_assign_only_where_needed(resolved: Resolved, lib: SvLibrary, tmp_path: Path) -> None:
@@ -152,5 +152,5 @@ def test_sv_style(resolved: Resolved, lib: SvLibrary, tmp_path: Path) -> None:
     assert netlist(out, "vpipe_top") == netlist(VPIPE / "rtl" / "golden" / "vpipe_top.sv", "vpipe_top")
     if shutil.which("verilator"):
         r = subprocess.run(["make", "-C", str(VPIPE), "lint", f"TOP_SV={out}"],
-                           capture_output=True, text=True, timeout=300)
+                           check=False, capture_output=True, text=True, timeout=300)
         assert r.returncode == 0 and "%Warning" not in r.stdout + r.stderr, r.stdout + r.stderr

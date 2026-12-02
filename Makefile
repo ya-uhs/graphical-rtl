@@ -6,7 +6,7 @@
 #   make relayout   like tidy, but also place every shape again by the layout rules
 #   make diff       changes since REV (default HEAD): list + gen/<top>.diff.drawio/.png for review
 #   make check      for CI: YAML valid, diagram in step, SV compiles, Verilator lint
-#   make test / typecheck   the logic (what CI runs)
+#   make test / typecheck / ruff   the logic, types and ruff check (what CI runs)
 #   make e2e                draw.io operated with mouse and keyboard, in a profile of its own (about 6 minutes)
 DESIGN ?= examples/vpipe/vpipe_top.yaml
 GEN    ?= gen
@@ -48,8 +48,11 @@ e2e:
 typecheck:
 	uv run pyright
 
+ruff:
+	uv run ruff check
+
 clean:
 	rm -rf $(GEN)
 	$(MAKE) -C $(DIR) clean
 
-.PHONY: generate lint sim tidy relayout diff check test e2e typecheck clean
+.PHONY: generate lint sim tidy relayout diff check test e2e typecheck ruff clean

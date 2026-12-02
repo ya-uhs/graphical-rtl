@@ -6,7 +6,19 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from .check import Resolved, width_expr
-from .drawio import PIN, PITCH, STYLE, Box, Cell, add_object, first_model, fmt, merge_style, read_cells, to_text
+from .drawio import (
+    PIN,
+    PITCH,
+    STYLE,
+    Box,
+    Cell,
+    add_object,
+    first_model,
+    fmt,
+    merge_style,
+    read_cells,
+    to_text,
+)
 from .gates import Symbol
 from .schema import CONCAT_OUT
 

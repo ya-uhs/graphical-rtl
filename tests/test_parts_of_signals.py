@@ -14,7 +14,15 @@ from graphical_rtl.cli import main
 from graphical_rtl.drawio import Cell, merge_style, page_model, read_cells, read_pages
 from graphical_rtl.generate import generate_sv
 from graphical_rtl.importer import ImportFailed, import_drawio
-from graphical_rtl.schema import ConcatNode, Design, PinRef, PortRef, parse_select, parse_source, split_select
+from graphical_rtl.schema import (
+    ConcatNode,
+    Design,
+    PinRef,
+    PortRef,
+    parse_select,
+    parse_source,
+    split_select,
+)
 from graphical_rtl.svlib import SvLibrary
 from graphical_rtl.yamlio import load_design
 
@@ -284,8 +292,8 @@ def _text_on(p: Path, wire: str, text: str, cid: str = "t1") -> None:
 
 
 @pytest.mark.parametrize(("wire", "typed", "message"), [
-    ("wire:u_r.d", "valid", "text on a wire: 'valid' is not a part of a signal (bits [7:0], a bit [3], or a field "
-     ".name). Move notes off the wire  [cell: wire:u_r.d]"),
+    ("wire:u_r.d", "valid", ("text on a wire: 'valid' is not a part of a signal (bits [7:0], a bit [3], or a field "
+                             ".name). Move notes off the wire  [cell: wire:u_r.d]")),
     ("wire:hi", "[3]", "more than one text on a wire: [7:4], [3]  [cell: select:hi, t1]"),
     ("wire:u_cat.in4", "[1:0]", "constants have no parts: change the value instead  [cell: wire:u_cat.in4]"),
     ("wire:u_4.d", "[9:8]", "u_4.d: c[9:8]: cannot select range of [9:8] from 'logic[7:0]'  [cell: wire:u_4.d]"),

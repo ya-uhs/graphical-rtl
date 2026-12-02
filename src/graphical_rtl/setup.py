@@ -27,7 +27,14 @@ from pathlib import Path
 from typing import cast
 
 from .drawio import compress
-from .library import Part, concat_parts, generic_parts, inverted_wire, module_parts, stub_parts
+from .library import (
+    Part,
+    concat_parts,
+    generic_parts,
+    inverted_wire,
+    module_parts,
+    stub_parts,
+)
 from .svlib import Filelist, SvLibrary
 from .sync import Log, SyncError
 
@@ -115,9 +122,9 @@ def find_drawio() -> Path | None:
 
 def is_running(exe: Path, profile: Path | None) -> bool:
     if sys.platform == "win32":
-        out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe.name}"], capture_output=True, text=True).stdout
+        out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe.name}"], check=False, capture_output=True, text=True).stdout
         return exe.name.lower() in out.lower()
-    out = subprocess.run(["ps", "-axo", "command="], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-axo", "command="], check=False, capture_output=True, text=True).stdout
     # Helper processes have another name; one with a profile of its own is another draw.io.
     mine = [line for line in out.splitlines() if line.split(" --")[0].strip().startswith(str(exe))]
     return any((f"--user-data-dir={profile}" in x) if profile else "--user-data-dir=" not in x for x in mine)
@@ -259,7 +266,7 @@ def _connect(app: subprocess.Popen[str]) -> tuple[Page, Page]:
 
     def listen() -> None:  # to the end, so that the app never waits for us to read
         for line in app.stderr or ():
-            said.append(line)
+            said.append(line)  # noqa: PERF402 - one at a time: it is read while it grows
 
     threading.Thread(target=listen, daemon=True).start()
 

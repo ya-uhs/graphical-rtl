@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 import shlex
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from collections.abc import Iterable
 from typing import Any, Literal, cast
 
 import pyslang
@@ -489,7 +489,7 @@ class SvLibrary:
             else:
                 res.errors.append((None, f"{f}:{ln}: {msg}"))
         insts = self._probe_instances(comp)
-        for name in instances:
+        for name, spec in instances.items():
             inst = insts.get(name)
             if inst is None:
                 continue
@@ -498,7 +498,7 @@ class SvLibrary:
             except SvError as e:
                 res.errors.append((f"node:{name}", str(e)))
             res.params[name] = _param_values(inst)
-            res.written[name] = _written(inst, instances[name].params, res.ports.get(name, []))
+            res.written[name] = _written(inst, spec.params, res.ports.get(name, []))
         vars_ = self._probe_variables(comp)
         for key, var in type_vars.items():
             if var not in vars_ or vars_[var].type.isError:

@@ -42,9 +42,9 @@ def test_generated_core(iflib: SvLibrary) -> None:
     sv = generate_sv(res, "vpipe_core.yaml")
     assert iflib.check_top(sv, "vpipe_core.sv", "vpipe_core") == []
     # interface ports in the header (no direction), one interface instance per driver
-    assert re.search(r"^\s+axis_if\.slave\s+s_axis,$", sv, re.M)
-    assert re.search(r"^\s+axis_if\.master\s+m_axis,$", sv, re.M)
-    assert re.search(r"^\s+axis_if #\(\.DW\(24\)\) u_mux__m_axis \(\);$", sv, re.M)
+    assert re.search(r"^\s+axis_if\.slave\s+s_axis,$", sv, re.MULTILINE)
+    assert re.search(r"^\s+axis_if\.master\s+m_axis,$", sv, re.MULTILINE)
+    assert re.search(r"^\s+axis_if #\(\.DW\(24\)\) u_mux__m_axis \(\);$", sv, re.MULTILINE)
     assert re.search(r"\.s_axis\s+\(u_mux__m_axis\)", sv)
     assert re.search(r"\.m_axis\s+\(m_axis\)", sv)  # straight to the top port
     for line in sv.splitlines():
@@ -146,11 +146,11 @@ def test_core_lint_and_testbench(tmp_path: Path) -> None:
     # the generated file list alone is enough to compile the core
     r = subprocess.run(["verilator", "--lint-only", "-Wall", "-Wno-DECLFILENAME",
                         "-Wno-UNUSEDSIGNAL", "--top-module", "vpipe_core", "-f", "vpipe_core.f"],
-                       cwd=out_dir, capture_output=True, text=True, timeout=300)
+                       cwd=out_dir, check=False, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and "%Warning" not in r.stderr, r.stderr
     r = subprocess.run(["make", "-C", str(VPIPE_IF), "sim", f"TOP_SV={sv}",
                         f"BUILD={tmp_path / 'build'}"],
-                       capture_output=True, text=True, timeout=600)
+                       check=False, capture_output=True, text=True, timeout=600)
     out = r.stdout + r.stderr
     assert r.returncode == 0, out
-    assert re.search(r"^PASS$", out, re.M), out
+    assert re.search(r"^PASS$", out, re.MULTILINE), out

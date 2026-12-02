@@ -163,6 +163,7 @@ make check                  # grtl check + lint
 make tidy / make relayout   # generate のあと export / export --relayout
 make test                   # pytest（往復一致・golden との接続一致・lint・TB を含む）
 make typecheck              # pyright (strict)
+make ruff                   # ruff check
 make e2e                    # 本物の draw.io を、専用の設定でマウスとキーから操作する（約6分）
 ```
 

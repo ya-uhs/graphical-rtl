@@ -12,7 +12,7 @@ import pytest
 
 from graphical_rtl.check import Resolved
 from graphical_rtl.export import export_drawio
-from graphical_rtl.importer import ImportFailed, Imported, import_drawio
+from graphical_rtl.importer import Imported, ImportFailed, import_drawio
 from graphical_rtl.schema import Layout, design_to_data
 from graphical_rtl.svlib import SvLibrary
 

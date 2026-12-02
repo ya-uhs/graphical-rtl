@@ -13,6 +13,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -194,7 +195,7 @@ class App:
     def middle_of_wire(self, pin: str, vertical: bool = False) -> Point:
         """The middle of its longest stretch."""
         pts = self.edge(pin).points or []
-        (ax, ay), (bx, by) = max((s for s in zip(pts, pts[1:]) if not vertical or s[0][0] == s[1][0]),
+        (ax, ay), (bx, by) = max((s for s in pairwise(pts) if not vertical or s[0][0] == s[1][0]),
                                  key=lambda s: abs(s[0][0] - s[1][0]) + abs(s[0][1] - s[1][1]))
         return (ax + bx) / 2, (ay + by) / 2
 

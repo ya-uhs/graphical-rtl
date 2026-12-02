@@ -21,7 +21,7 @@ def test_the_reference_is_what_the_manual_says() -> None:
 
 
 def test_the_example_works(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (text,) = re.findall(r"```yaml\n(.*?)```", SKILL, re.S)
+    (text,) = re.findall(r"```yaml\n(.*?)```", SKILL, re.DOTALL)
     top = load_design_text(text, "example").top
     (tmp_path / f"{top}.yaml").write_text(text)
     assert main(["generate", str(tmp_path / f"{top}.yaml"), "-o", str(tmp_path / "gen")]) == 0

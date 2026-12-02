@@ -19,7 +19,7 @@ verilator = pytest.mark.skipif(shutil.which("verilator") is None, reason="verila
 @pytest.mark.parametrize(("name", "file"), builtin_files().items())
 def test_built_in_parts_lint(name: str, file: Path) -> None:
     r = subprocess.run(["verilator", "--lint-only", "-Wall", "--top-module", name, str(file)],
-                       capture_output=True, text=True, timeout=300)
+                       check=False, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and "%Warning" not in r.stderr, r.stderr
 
 
@@ -47,10 +47,10 @@ def test_built_in_parts_do_what_they_say(tmp_path: Path) -> None:
     (tmp_path / "tb.sv").write_text("\n".join(lines) + "\n")
     r = subprocess.run(["verilator", "--binary", "--timing", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--top-module",
                         "tb", *map(str, builtin_files().values()), "tb.sv", "-o", "sim"],
-                       cwd=tmp_path, capture_output=True, text=True, timeout=600)
+                       cwd=tmp_path, check=False, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stderr
-    out = subprocess.run([str(tmp_path / "obj_dir" / "sim")], capture_output=True, text=True, timeout=60).stdout
-    assert re.search(r"^PASS$", out, re.M), out
+    out = subprocess.run([str(tmp_path / "obj_dir" / "sim")], check=False, capture_output=True, text=True, timeout=60).stdout
+    assert re.search(r"^PASS$", out, re.MULTILINE), out
 
 
 def test_own_module_of_the_same_name_wins(tmp_path: Path) -> None:

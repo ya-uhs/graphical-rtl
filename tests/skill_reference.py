@@ -18,7 +18,7 @@ def section(text: str, heading: str) -> str:
     """From a heading up to the next one of its level or above."""
     start = text.index(f"\n{heading}\n") + 1
     level = len(heading) - len(heading.lstrip("#"))
-    m = re.compile(rf"^#{{1,{level}}} ", re.M).search(text, start + len(heading))
+    m = re.compile(rf"^#{{1,{level}}} ", re.MULTILINE).search(text, start + len(heading))
     return text[start:m.start() if m else len(text)].rstrip() + "\n"
 
 

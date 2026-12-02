@@ -13,7 +13,19 @@ from pathlib import Path
 from .check import DesignError
 from .setup import print_setup, run_setup
 from .skill import write_skill
-from .sync import ERRORS, Paths, SyncError, add_symbols, force, new_design, prepare_open, run_check, run_diff, run_generate, show_modules
+from .sync import (
+    ERRORS,
+    Paths,
+    SyncError,
+    add_symbols,
+    force,
+    new_design,
+    prepare_open,
+    run_check,
+    run_diff,
+    run_generate,
+    show_modules,
+)
 
 
 def _log(msg: str) -> None:

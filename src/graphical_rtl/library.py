@@ -12,14 +12,14 @@ from dataclasses import dataclass
 
 from .concat import add_concat, add_input, symbol
 from .drawio import (
-    STYLE,
-    Box,
-    add_object,
     HEADER,
     PIN,
     PITCH,
-    geometry,
+    STYLE,
+    Box,
+    add_object,
     const_size,
+    geometry,
     label_size,
     merge_style,
     new_model,

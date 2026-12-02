@@ -12,16 +12,13 @@ import json
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import cast
 
 from .check import Resolved, driver_key
 from .concat import add_concat, bits_of, symbol
-from .gates import Symbol
-from .junctions import add_dots
-from .stubs import pin_text
-from .route import Point, Wire, route_all, route_tag
-from .svlib import PortInfo
 from .drawio import (
+    HEADER,
     PART,
     PIN,
     PITCH,
@@ -31,12 +28,11 @@ from .drawio import (
     STYLE,
     Box,
     add_object,
-    HEADER,
     const_size,
     first_cells,
     fmt,
-    label_size,
     geometry,
+    label_size,
     merge_style,
     new_model,
     node_size,
@@ -45,6 +41,9 @@ from .drawio import (
     title_size,
     to_text,
 )
+from .gates import Symbol
+from .junctions import add_dots
+from .route import Point, Wire, route_all, route_tag
 from .schema import (
     RULE_FIELDS,
     SV_FIELDS,
@@ -64,6 +63,8 @@ from .schema import (
     matches,
     num,
 )
+from .stubs import pin_text
+from .svlib import PortInfo
 
 PORT_GAP = 60
 BLOCK_LABEL = '<b>%instance%</b><br><font style="font-size:10px">%module%'
@@ -262,6 +263,11 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
     }
     port_rank = {p: i for i, p in enumerate(d.ports)}
     top_y = min((b.y for b in boxes), default=120.0) + HEADER
+    by_yaml = rules.port_order == "yaml"
+
+    def order(w: tuple[float, bool, int, str]) -> tuple[float, int]:
+        return (0.0, w[2]) if by_yaml else (w[0], w[2])
+
     for direction, names in side.items():
         # (wanted centre y, faces its pin directly, rank, name)
         wanted: list[tuple[float, bool, int, str]] = []
@@ -294,11 +300,6 @@ def auto_layout(res: Resolved, layout: Layout) -> tuple[Layout, Geometry]:
         # they line up with the pins), then the others in the nearest free slot.
         taken = [lay.ports[p].y for p in names if p in lay.ports]
         last: float | None = None
-        by_yaml = rules.port_order == "yaml"
-
-        def order(w: tuple[float, bool, int, str]) -> tuple[float, int]:
-            return (0.0, w[2]) if by_yaml else (w[0], w[2])
-
         for cy, _near, _r, pname in sorted((w for w in wanted if w[1]), key=order):
             y = cy - PORT_H / 2
             if last is not None:
@@ -522,7 +523,7 @@ def earlier_routes(text: str, rules: LayoutRules, ends: dict[str, tuple[str, str
 
 def add_select(root: ET.Element, wire: str, text: str, path: Sequence[Point]) -> None:
     """The part of the signal that a wire carries, written on it close to the input."""
-    length = sum(abs(x2 - x1) + abs(y2 - y1) for (x1, y1), (x2, y2) in zip(path, path[1:]))
+    length = sum(abs(x2 - x1) + abs(y2 - y1) for (x1, y1), (x2, y2) in pairwise(path))
     back = min(length / 2, select_room(text) / 2 + 4)
     c = ET.SubElement(root, "mxCell", {"id": wire.replace("wire:", "select:", 1), "value": text, "vertex": "1",
                                        "style": STYLE["select"], "connectable": "0", "parent": wire})

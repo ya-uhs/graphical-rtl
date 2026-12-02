@@ -12,7 +12,18 @@ import hashlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .drawio import PIN, Box, Cell, new_model, page_model, read_cells, read_pages, style_text, to_text, unpack
+from .drawio import (
+    PIN,
+    Box,
+    Cell,
+    new_model,
+    page_model,
+    read_cells,
+    read_pages,
+    style_text,
+    to_text,
+    unpack,
+)
 from .export import add_node
 from .gates import Symbol, default_instance
 from .library import module_size

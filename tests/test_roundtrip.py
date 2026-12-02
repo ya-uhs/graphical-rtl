@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -136,7 +137,7 @@ def test_wires_avoid_shapes(resolved: Resolved, layout: Layout, use_layout: bool
             continue
         if sink not in routes or not routes[sink]:
             assert ends[0][1] == ends[1][1], f"{sink}: not routed"  # straight wire
-        for a, b in zip(pts, pts[1:]):
+        for a, b in pairwise(pts):
             assert a[0] == b[0] or a[1] == b[1], f"{sink}: diagonal segment {a}-{b}"
             for box in shapes:
                 assert not _crosses(a, b, box), f"{sink}: segment {a}-{b} crosses a shape"

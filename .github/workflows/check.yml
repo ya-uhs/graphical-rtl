@@ -2,6 +2,7 @@
 #   make check      YAML valid, diagram in step, SV compiles, Verilator lint
 #   make test       the logic, and the testbench on the generated top (draw.io itself: make e2e, not here)
 #   make typecheck  pyright
+#   make ruff       ruff check
 # On pull requests, also a review diagram of what changed (artifact "review").
 name: check
 on:
@@ -23,6 +24,7 @@ jobs:
       - run: make check DESIGN=examples/vpipe_if/vpipe_core.yaml
       - run: make test
       - run: make typecheck
+      - run: make ruff
       - name: Review diagram (pull requests)
         if: github.event_name == 'pull_request'
         run: |

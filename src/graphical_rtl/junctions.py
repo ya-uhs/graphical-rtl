@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
+from itertools import pairwise
 
 from .drawio import LOCK, Box, Cell, add_object, merge_style, read_cells
 
@@ -23,7 +24,7 @@ def branch_points(paths: list[list[Point]]) -> list[Point]:
     """Where three or more directions of the paths of one net meet."""
     segs: list[tuple[Point, Point]] = []
     for p in paths:
-        segs += [(a, b) for a, b in zip(p, p[1:]) if a != b]
+        segs += [(a, b) for a, b in pairwise(p) if a != b]
     out: list[Point] = []
     for v in sorted({p for path in paths for p in path}):
         x, y = v
