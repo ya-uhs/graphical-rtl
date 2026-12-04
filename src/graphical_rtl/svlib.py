@@ -326,7 +326,7 @@ class SvLibrary:
         for f in filelist.files:
             if not f.is_file():
                 raise SvError(f"source file not found: {f}")
-            self.trees.append(self._parse(f))
+            self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
         # Built-in parts (a module of the same name in the file list wins).
         own = {d.name for d in self._compile("", "").getDefinitions() if isinstance(d, ast.DefinitionSymbol)}
         self.builtin = {n: f for n, f in builtin_files().items() if n not in own}
@@ -336,16 +336,10 @@ class SvLibrary:
         for n, text in self.stubs.items():
             self.trees.append(syntax.SyntaxTree.fromText(text, self.sm, f"<stub {n}>", "", self._bag))
         for f in self.builtin.values():
-            self.trees.append(self._parse(f))
+            self.trees.append(syntax.SyntaxTree.fromFile(str(f), self.sm, self._bag))
         self._modules: dict[str, ModuleInfo] | None = None
         self._interfaces: dict[str, InterfaceInfo] = {}
         self._module_errors: dict[str, str] = {}
-
-    def _parse(self, f: Path) -> syntax.SyntaxTree:
-        # Read as a Path: on Windows, slang does not find a file whose str path has letters such as 設計.
-        tree: Any = syntax.SyntaxTree
-        sm: Any = self.sm
-        return tree.fromBuffer(sm.readSource(f), self.sm, self._bag)
 
     @classmethod
     def from_filelist(cls, path: Path) -> SvLibrary:
