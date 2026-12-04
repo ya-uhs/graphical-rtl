@@ -23,11 +23,11 @@ def _quiet(_m: str) -> None:
 
 
 def _move_block(drawio: Path, inst: str, dx: int) -> None:
-    text = drawio.read_text()
+    text = drawio.read_text(encoding='utf-8')
     m = re.search(rf'id="node:{inst}"[^>]*>\s*<mxCell [^>]*>\s*<mxGeometry x="(\d+)"', text)
     assert m
     x = int(m.group(1))
-    drawio.write_text(text[: m.start(1)] + str(x + dx) + text[m.end(1):])
+    drawio.write_text(text[: m.start(1)] + str(x + dx) + text[m.end(1):], encoding='utf-8')
 
 
 def test_first_run_exports_then_nothing(workdir: Path, tmp_path: Path) -> None:

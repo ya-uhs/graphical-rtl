@@ -152,7 +152,7 @@ def test_parts_of_signals(drawio: Open, y: Path) -> None:
         app.save()
     assert gen(y) == 0
     assert "assign w = {a, c, c[3:0]};" in sv(y) and "output logic [17:0] w" in sv(y) and "assign hi = c[5];" in sv(y)
-    y.write_text(y.read_text().replace("c[5]", "c[4]"))  # and on with the YAML
+    y.write_text(y.read_text(encoding="utf-8").replace("c[5]", "c[4]"), encoding="utf-8")  # and on with the YAML
     assert gen(y) == 0
     assert "assign hi = c[4];" in sv(y)
 
@@ -196,7 +196,7 @@ def test_edit(drawio: Open, old: Path) -> None:
     assert gen(old) == 0
     assert wires(old) == {"u_src.clk": "clk", "u_src.en": "enable", "u_flt.clk": "clk", "u_flt.d": "u_src.q", "u_flt.v": "vin",
                           "u_src2.clk": "clk", "u_src2.en": "enable", "v2": "u_src2.v", "y": "u_flt.q"}
-    assert "# kept comment" in old.read_text() and "# the filter" in old.read_text()
+    assert "# kept comment" in old.read_text(encoding="utf-8") and "# the filter" in old.read_text(encoding="utf-8")
     assert gen(old) == 0  # settled: the diagram that grtl wrote reads back the same
 
 
@@ -208,7 +208,7 @@ def test_wires_stay_when_the_yaml_changes(drawio: Open, old: Path, capsys: pytes
         app.save()
         assert gen(old) == 0
         time.sleep(6)  # draw.io does not see what others write within 5 s of saving
-        old.write_text(old.read_text().replace("en: en", "en: ~en"))
+        old.write_text(old.read_text(encoding="utf-8").replace("en: en", "en: ~en"), encoding="utf-8")
         assert gen(old) == 0
         app.reload()
         assert app.path("u_flt.clk", "u_flt") == around  # although there is nothing in the way any more
@@ -230,7 +230,7 @@ def test_wires_stay_when_the_yaml_changes(drawio: Open, old: Path, capsys: pytes
 def test_an_old_diagram_is_not_taken(drawio: Open, old: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with drawio(old.with_suffix(".drawio")) as app:
         app.fit()
-        old.write_text(old.read_text().replace("en: en", "en: ~en"))
+        old.write_text(old.read_text(encoding="utf-8").replace("en: en", "en: ~en"), encoding="utf-8")
         assert gen(old) == 0
         app.shift("u_flt", 0, 40)
         app.save()
@@ -243,7 +243,7 @@ def test_an_old_diagram_is_not_taken(drawio: Open, old: Path, capsys: pytest.Cap
 
 
 def test_widths_from_a_parameter(drawio: Open, old: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    old.write_text(old.read_text().replace("ports:", "parameters: {N: 4}\nports:", 1))
+    old.write_text(old.read_text(encoding="utf-8").replace("ports:", "parameters: {N: 4}\nports:", 1), encoding="utf-8")
     assert gen(old) == 0
     with drawio(old.with_suffix(".drawio")) as app:
         app.fit()

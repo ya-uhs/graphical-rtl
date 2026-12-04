@@ -81,7 +81,10 @@ def cmd_skill(a: argparse.Namespace) -> int:
 def open_diagram(drawio: Path) -> bool:
     """Open the diagram in draw.io, or in whatever the OS uses for .drawio files."""
     if sys.platform == "win32":
-        os.startfile(drawio)
+        try:
+            os.startfile(drawio)
+        except OSError:  # nothing opens .drawio files
+            return False
         return True
     if sys.platform == "darwin":
         tries = [["open", "-a", "draw.io", str(drawio)], ["open", str(drawio)]]

@@ -60,8 +60,8 @@ def _gen(p: Paths, name: str) -> str:
 
 
 def _replace(path: Path, old: str, new: str) -> None:
-    assert old in path.read_text(), old
-    path.write_text(path.read_text().replace(old, new))
+    assert old in path.read_text(encoding="utf-8"), old
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
 
 
 @pytest.mark.parametrize("pin,direction,name,decl,back", [

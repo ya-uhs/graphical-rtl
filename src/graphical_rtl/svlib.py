@@ -145,7 +145,7 @@ class Filelist:
         if not path.is_file():
             raise SvError(f"file list not found: {path}")
         base = path.parent
-        text = re.sub(r"//.*|#.*", "", path.read_text())
+        text = re.sub(r"//.*|#.*", "", path.read_text(encoding="utf-8"))
         toks = shlex.split(text)
         i = 0
         while i < len(toks):

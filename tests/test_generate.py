@@ -95,7 +95,7 @@ def test_same_ports_as_golden(generated: Path) -> None:
 
 
 def test_plain_sv(generated: Path, lib: SvLibrary) -> None:
-    sv = generated.read_text()
+    sv = generated.read_text(encoding="utf-8")
     assert lib.check_top(sv, str(generated), "vpipe_top") == []
     assert "interface" not in sv and "assign" not in sv
     assert "vid_pkg::stats_t" in sv  # original type name, not a copy

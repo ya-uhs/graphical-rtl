@@ -34,9 +34,9 @@ def _cells(p: Path) -> dict[str, Cell]:
 
 
 def _edit(p: Path, old: str, new: str) -> None:
-    s = p.read_text()
+    s = p.read_text(encoding="utf-8")
     assert s.count(old) == 1, (old, s.count(old))
-    p.write_text(s.replace(old, new))
+    p.write_text(s.replace(old, new), encoding="utf-8")
 
 
 def _crossed_out(p: Path) -> list[str]:

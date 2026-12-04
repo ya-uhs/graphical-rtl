@@ -99,7 +99,7 @@ def _hashes(p: Paths) -> dict[str, str | None]:
 
 def _save_state(p: Paths) -> None:
     state: dict[str, object] = dict(_hashes(p))
-    text = p.drawio.read_text() if p.drawio.exists() else ""
+    text = p.drawio.read_text(encoding="utf-8") if p.drawio.exists() else ""
     state["stamp"] = read_stamp(text)
     state["names"] = read_names(text) if text else {}
     state["symbols"] = _symbols_used(p)
@@ -111,12 +111,12 @@ def _save_state(p: Paths) -> None:
 
 
 def _write_state(p: Paths, state: dict[str, object]) -> None:
-    p.state.write_text(json.dumps(state, indent=2) + "\n")
+    p.state.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
 def _load_state(p: Paths) -> dict[str, object]:
     try:
-        data: object = json.loads(p.state.read_text())
+        data: object = json.loads(p.state.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return cast(dict[str, object], data) if isinstance(data, dict) else {}
@@ -169,13 +169,13 @@ def do_export(p: Paths, log: Log, relayout: bool = False, redraw: bool = False) 
     layout = load_layout(p.layout)
     if relayout:
         layout = Layout(rules=layout.rules, decorations=layout.decorations, pages=layout.pages)
-    old = p.drawio.read_text() if p.drawio.exists() else None
+    old = p.drawio.read_text(encoding="utf-8") if p.drawio.exists() else None
     start = time.monotonic()
     text, lay = export_drawio(res, layout, old if old and not redraw and not relayout else "")
     _slow(res, lay, time.monotonic() - start, log)
     text, _notes = refresh(text, lib, place=tray_place_of(old) if old else None)  # with the parts tray
     if text != old:
-        p.drawio.write_text(text)
+        p.drawio.write_text(text, encoding="utf-8")
     write(p.layout, layout_to_data(lay), LAYOUT_HEADER)
     log(f"export: {p.yaml.name} -> {p.drawio.name}")
 
@@ -214,7 +214,7 @@ def read_drawio(p: Paths) -> Imported:
     if not p.drawio.exists():
         raise SyncError(f"no such diagram: {p.drawio}")
     try:
-        return import_drawio(p.drawio.read_text(), p.base)
+        return import_drawio(p.drawio.read_text(encoding="utf-8"), p.base)
     except ImportFailed as e:
         raise SyncError(f"{p.drawio}: cannot import:\n" + "\n".join(f"  {m}" for m in e.messages)) from e
 
@@ -270,11 +270,11 @@ def _refresh_symbols(p: Paths, filelist: str, symbols: str, log: Log) -> None:
     path = p.base / symbols
     if not symbols or not path.is_file():
         return
-    old = path.read_text()
+    old = path.read_text(encoding="utf-8")
     _drawn, untouched = read_drawings(old)
     text, notes = refresh(old, SvLibrary.load(p.base, filelist), keep_size=True)
     if notes:
-        path.write_text(mark_untouched(text, untouched) if untouched else text)
+        path.write_text(mark_untouched(text, untouched) if untouched else text, encoding="utf-8")
         for n in notes:
             log(f"update: {path.name}: {n}")
 
@@ -294,7 +294,7 @@ def refresh_diagram(p: Paths, log: Log, annotate: bool = False) -> None:
     """Follow the lower modules: give the blocks of the diagram the pins they have now."""
     if not p.drawio.exists():
         return
-    old = p.drawio.read_text()
+    old = p.drawio.read_text(encoding="utf-8")
     try:
         sources = sources_of(old)
         if sources is None:
@@ -306,7 +306,7 @@ def refresh_diagram(p: Paths, log: Log, annotate: bool = False) -> None:
     if not notes:
         return
     in_step = _load_state(p).get("drawio") == _sha(p.drawio)
-    p.drawio.write_text(text)
+    p.drawio.write_text(text, encoding="utf-8")
     for n in notes:
         log(f"update: {p.drawio.name}: {n}")
     if in_step:  # nobody edited the diagram: it still has nothing new for the YAML
@@ -440,8 +440,8 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
 
     def put(path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not path.exists() or path.read_text() != text:
-            path.write_text(text)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
             log(f"generate: {path}")
         elif path == out:
             log(f"generate: {path} (unchanged)")
@@ -450,7 +450,7 @@ def generate(p: Paths, out_dir: Path, log: Log) -> Path:
     parts: list[Path] = []
     for name in sorted({n.module for n in res.design.instances.values()} & set(lib.builtin)):
         parts.append(out_dir / "grtl_parts" / f"{name}.sv")
-        put(parts[-1], lib.builtin[name].read_text())
+        put(parts[-1], lib.builtin[name].read_text(encoding="utf-8"))
     declared, _ = stubs_of(res.design)
     for name, s in declared.items():
         users = ", ".join(n for n, x in res.design.instances.items() if x.kind == "stub" and x.module == name)
@@ -520,7 +520,7 @@ def library_of(path: Path) -> SvLibrary:
     if not p.yaml.exists() and not p.drawio.exists():
         raise SyncError(f"no such design: neither {p.yaml} nor {p.drawio} exists")
     if not p.yaml.exists():
-        sources = sources_of(p.drawio.read_text())
+        sources = sources_of(p.drawio.read_text(encoding="utf-8"))
         return SvLibrary.load(p.base, sources[0] if sources else "")
     return library_for(p, load_design(p.yaml))
 
@@ -572,14 +572,14 @@ def add_symbols(p: Paths, modules: list[str], log: Log) -> Path:
     if unknown:
         raise SyncError("\n".join(f"no module '{m}'" + did_you_mean(m, plain.modules, "modules", hide=plain.builtin)
                                   for m in unknown))
-    old = path.read_text() if path.exists() else None
+    old = path.read_text(encoding="utf-8") if path.exists() else None
     if old is not None:
         read_drawings(old)
     logic = {m for m in plain.modules if m in plain.builtin or logic_module(design, m)}
     text, added = write_symbols(old, plain, modules or sorted(set(plain.modules) - set(plain.builtin)), logic)
     if text != old:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     log(f"symbols: {path}" + (f": added {', '.join(added)}" if added else ""))
     if not design.symbols:
         write(p.yaml, design_to_data(design.model_copy(update={"symbols": name})), YAML_HEADER)
@@ -609,10 +609,10 @@ def _write_bits(p: Paths, log: Log) -> None:
     if not load_design(p.yaml).nodes.keys() - load_design(p.yaml).instances.keys():
         return
     res, _lib = resolve_yaml(p)
-    old = p.drawio.read_text()
+    old = p.drawio.read_text(encoding="utf-8")
     text = mark_bits(old, res)
     if text != old:
-        p.drawio.write_text(text)
+        p.drawio.write_text(text, encoding="utf-8")
         log(f"update: {p.drawio.name}: the bits of the concats")
         _save_state(p)
 
@@ -628,7 +628,7 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
         if shutil.which("git") is None:
             raise SyncError("git is not installed: compare with a file instead (--base old.yaml)")
         r = subprocess.run(["git", "-C", str(p.base), "show", f"{rev}:./{p.yaml.name}"],
-                           check=False, capture_output=True, text=True)
+                           check=False, capture_output=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise SyncError(f"cannot read {p.yaml.name} at {rev}: {r.stderr.strip()}")
         old = load_design_text(r.stdout, f"{rev}:{p.yaml.name}")
@@ -639,13 +639,13 @@ def run_diff(path: Path, out_dir: Path, log: Log, rev: str = "HEAD", base: Path 
         log(str(c))
     if not changes:
         log(f"no changes since {since}")
-    text, lay = export_drawio(res, load_layout(p.layout), p.drawio.read_text() if p.drawio.exists() else "")
+    text, lay = export_drawio(res, load_layout(p.layout), p.drawio.read_text(encoding="utf-8") if p.drawio.exists() else "")
     t = lay.title
     anchor = (t.x + 340, t.y) if t is not None else (0.0, -120.0)
     marked = annotate(text, old, res.design, changes, f"{res.design.top}: changes since {since}", anchor)
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{p.stem}.diff.drawio"
-    out.write_text(marked)
+    out.write_text(marked, encoding="utf-8")
     log(f"diff: {out}")
     if png:
         exe = shutil.which("drawio")

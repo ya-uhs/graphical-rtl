@@ -36,7 +36,7 @@ def _yaml() -> YAML:
 
 def load(path: Path) -> Any:
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except OSError as e:
         raise YamlError(f"cannot read {path}: {e.strerror}") from e
     return _load_text(text, str(path))
@@ -219,7 +219,7 @@ def dump_text(data: Mapping[str, Any], old_text: str | None = None, header: str 
 
 def write(path: Path, data: Mapping[str, Any], header: str = "", renames: Renames | None = None) -> None:
     """Write YAML, preserving comments of an existing file."""
-    old_text = path.read_text() if path.exists() else None
+    old_text = path.read_text(encoding="utf-8") if path.exists() else None
     text = dump_text(data, old_text, header, renames)
     if text != old_text:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")

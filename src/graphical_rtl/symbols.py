@@ -42,7 +42,7 @@ def load_symbols(base: Path, name: str) -> dict[str, Symbol]:
         return {}
     path = base / name
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except OSError as e:
         raise SvError(f"cannot read the symbols file {path}: {e.strerror}") from e
     try:

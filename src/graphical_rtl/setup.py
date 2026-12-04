@@ -122,7 +122,8 @@ def find_drawio() -> Path | None:
 
 def is_running(exe: Path, profile: Path | None) -> bool:
     if sys.platform == "win32":
-        out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe.name}"], check=False, capture_output=True, text=True).stdout
+        out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {exe.name}"], check=False, capture_output=True, text=True,
+                             errors="replace").stdout
         return exe.name.lower() in out.lower()
     out = subprocess.run(["ps", "-axo", "command="], check=False, capture_output=True, text=True).stdout
     # Helper processes have another name; one with a profile of its own is another draw.io.
@@ -312,7 +313,7 @@ def change_settings(exe: Path, log: Log, add: bool, profile: Path | None = None,
             return False
         keep = (backups or _backup_dir()) / f"drawio-settings-{time.strftime('%Y%m%d-%H%M%S')}.json"
         keep.parent.mkdir(parents=True, exist_ok=True)
-        keep.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+        keep.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         log(f"setup: draw.io's settings as they were: {keep}")
         for k, v in new.items():
             p.set(k, v)

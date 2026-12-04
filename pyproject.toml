@@ -34,3 +34,10 @@ reportMissingModuleSource = false  # pyslang submodules are compiled (stubs only
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Files are read and written as UTF-8 on every OS (Windows would use its own code page).
+# The rule is in preview: only this one preview rule is turned on.
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLW1514"]
